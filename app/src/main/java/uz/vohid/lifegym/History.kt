@@ -30,6 +30,8 @@ private fun signed(diff: Double): String {
 fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
     val data = store.data
     var tab by remember { mutableIntStateOf(0) }
+    var opened by remember { mutableStateOf(emptySet<Size>()) }
+    fun toggle(size: Size) { opened = if (size in opened) opened - size else opened + size }
     var goals by remember {
         mutableStateOf(Metric.entries.drop(1).associateWith { data.goals[it.name]?.let(::num) ?: "" })
     }
@@ -68,19 +70,24 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
             ) { height = it.filter(Char::isDigit).take(3) }
         }
         Size.entries.forEach { size ->
-            Caption("${size.title} mushaklar, sm")
-            Group {
-                Metric.entries.filter { it.size == size }.forEachIndexed { i, metric ->
+            val items = Metric.entries.filter { it.size == size }
+            val filled = items.count { values.getValue(it).isNotBlank() }
+            val wrong = items.any { it in touched && it.isWrong(values.getValue(it)) }
+            // Xato qiymatli bo‘lim yopilib qolmaydi.
+            Accordion("${size.title} mushaklar", "$filled/${items.size}", size in opened || wrong, { toggle(size) }) {
+                items.forEachIndexed { i, metric ->
                     if (i > 0) Divider()
-                    field(metric, metric.title)
+                    field(metric, "${metric.title}, sm")
                 }
             }
         }
         } else {
             Size.entries.forEach { size ->
-            Caption("Maqsad: ${size.title.lowercase()} mushaklar, sm")
-            Group {
-                goals.keys.filter { it.size == size }.forEachIndexed { i, metric ->
+            val items = goals.keys.filter { it.size == size }
+            val filled = items.count { goals.getValue(it).isNotBlank() }
+            val invalid = items.any { it.isWrong(goals.getValue(it)) }
+            Accordion("${size.title} mushaklar", "$filled/${items.size}", size in opened || invalid, { toggle(size) }) {
+                items.forEachIndexed { i, metric ->
                     if (i > 0) Divider()
                     val now = values.getValue(metric).toNumber()?.takeIf { it > 0 }
                     val goal = goals.getValue(metric).toNumber()?.takeIf { it > 0 }
@@ -92,7 +99,7 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
                         goal == now -> "Hozir ${num(now)} · maqsadda"
                         else -> "Hozir ${num(now)} · yana ${signed(goal - now)}"
                     }
-                    Field(metric.title, goals.getValue(metric), KeyboardType.Decimal, "kiriting", note, wrong) {
+                    Field("${metric.title}, sm", goals.getValue(metric), KeyboardType.Decimal, "kiriting", note, wrong) {
                         goals = goals + (metric to it.take(6))
                     }
                 }

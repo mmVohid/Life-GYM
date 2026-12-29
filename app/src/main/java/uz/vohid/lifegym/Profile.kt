@@ -87,10 +87,20 @@ private fun LevelSheet(muscles: Map<Muscle, Progress>, unknown: Int, onDismiss: 
         Text("Umumiy Lvl ${overallLevel(muscles.mapValues { it.value.level })}", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("${Muscle.entries.size} mushak darajasining o‘rtachasi, eng kami 1", color = Muted, fontSize = 13.sp)
     }
+    var opened by remember { mutableStateOf(emptySet<Size>()) }
     Size.entries.forEach { size ->
-        Caption("${size.title} · haftasiga ${size.weekly} set")
-        Group {
-            musclesBySize(size).forEachIndexed { i, muscle ->
+        val items = musclesBySize(size)
+        val trained = items.count { (muscles[it]?.level ?: 0) > 0 }
+        val dropping = items.any { muscles[it]?.dropsIn != null }
+        Accordion(
+            "${size.title} mushaklar",
+            if (dropping) "pasayish xavfi" else "$trained/${items.size}",
+            size in opened,
+            { opened = if (size in opened) opened - size else opened + size },
+            if (dropping) Red else Muted,
+        ) {
+            Text("Haftasiga ${size.weekly} set", Modifier.padding(top = 10.dp), color = Muted, fontSize = 12.sp)
+            items.forEachIndexed { i, muscle ->
                 if (i > 0) Divider()
                 MuscleRow(muscle, muscles[muscle] ?: Progress(0, 0.0, null))
             }

@@ -1,5 +1,8 @@
 package uz.vohid.lifegym
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -89,6 +92,30 @@ fun Group(content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).padding(horizontal = 20.dp, vertical = 2.dp),
     content = content,
 )
+
+/** Bosilganda ochilib-yopiladigan bo‘lim. */
+@Composable
+fun Accordion(
+    title: String, info: String, open: Boolean, onToggle: () -> Unit, infoColor: Color = Muted,
+    content: @Composable ColumnScope.() -> Unit,
+) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).animateContentSize()
+        .padding(horizontal = 20.dp, vertical = 2.dp),
+) {
+    Row(
+        Modifier.fillMaxWidth().tap(onToggle).heightIn(min = 56.dp)
+            .semantics { stateDescription = if (open) "Ochiq" else "Yopiq" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f).padding(end = 12.dp), fontWeight = FontWeight.SemiBold)
+        Text(info, color = infoColor, fontSize = 13.sp)
+        Text(if (open) "⌃" else "⌄", Modifier.padding(start = 8.dp), color = Muted)
+    }
+    if (open) {
+        Divider()
+        content()
+    }
+}
 
 @Composable
 fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(Sep))
