@@ -36,19 +36,19 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.hypot
 
-private val Night = Color(0xFF101012)
-private val Skin = Color(0xFF232326)
-private val Idle = Color(0xFF3A3A3D)
-private val Picked = Color(0xFF5E5E63)
-private val Low = Color(0xFFB4B4B8)
-private val Grey = Color(0xFF8E8E93)
-private val Line = Color(0xFF2C2C2E)
-private val Warn = Color(0xFFFF6B61)
+private val Surface = Color.White
+private val Skin = Color(0xFFE0E0E5)
+private val Idle = Color(0xFFCBCBD1)
+private val Picked = Color(0xFFA9A9B0)
+private val Low = Color(0xFF85858C)
+private val Grey = Muted
+private val Line = Sep
+private val Warn = Red
 
-/** Qorong‘i "yutuqlar" oynasi: katta Lvl, bosiladigan tana va uch guruh chizig‘i. */
+/** Lvl oynasi: katta Lvl, bosiladigan tana va uch guruh chizig‘i. */
 @Composable
 fun LevelSheet(muscles: Map<Muscle, Progress>, unknown: Int, onDismiss: () -> Unit) =
-    Sheet(onDismiss, Night, Color.White) {
+    Sheet(onDismiss, Surface, Ink) {
         val levels = muscles.mapValues { it.value.level }
         var turns by rememberSaveable { mutableIntStateOf(0) }
         var picked by rememberSaveable {
@@ -79,11 +79,11 @@ fun LevelSheet(muscles: Map<Muscle, Progress>, unknown: Int, onDismiss: () -> Un
                 Column(Modifier.weight(1f).tap { group = if (active) null else size }.heightIn(min = 48.dp)) {
                     Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Line)) {
                         Box(Modifier.fillMaxWidth(trained.toFloat() / items.size).height(3.dp)
-                            .background(if (dropping) Warn else Color.White))
+                            .background(if (dropping) Warn else Ink))
                     }
                     Text(
                         "${size.title} $trained/${items.size}", Modifier.padding(top = 8.dp), maxLines = 1,
-                        color = if (active) Color.White else Grey, fontSize = 12.sp,
+                        color = if (active) Ink else Grey, fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }
@@ -174,7 +174,7 @@ private fun Figure(
                             shapes.getValue(back).forEach { (muscle, paths) ->
                                 val level = muscles[muscle]?.level ?: 0
                                 val inGroup = group == null || muscle.size == group
-                                var color = if (level == 0) Idle else lerp(Low, Color.White, (level - 1) / (MAX_LEVEL - 1f))
+                                var color = if (level == 0) Idle else lerp(Low, Ink, (level - 1) / (MAX_LEVEL - 1f))
                                 if (level == 0 && group != null && inGroup) color = Picked
                                 if (!inGroup) color = lerp(color, Skin, .75f)
                                 paths.forEach { drawPath(it, color) }
@@ -196,7 +196,7 @@ private fun Figure(
                 val knee = Offset(size.width - 92.dp.toPx(), 56.dp.toPx())
                 drawLine(color, from, knee, 1.dp.toPx())
                 drawLine(color, knee, Offset(size.width, knee.y), 1.dp.toPx())
-                drawCircle(Night, 5.dp.toPx(), from)
+                drawCircle(Surface, 5.dp.toPx(), from)
                 drawCircle(color, 3.dp.toPx(), from)
             }
             Column(Modifier.align(Alignment.TopEnd).width(92.dp).padding(top = 32.dp), horizontalAlignment = Alignment.End) {
