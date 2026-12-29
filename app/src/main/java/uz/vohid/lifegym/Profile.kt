@@ -63,8 +63,8 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
     var measuring by rememberSaveable { mutableStateOf(false) }
 
     Screen {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.weight(1f)) { Title("Profil", "Vohid") }
+        Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Profil", Modifier.weight(1f), fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
             RoundButton(R.drawable.ic_settings, "Sozlamalar", Color.White, Ink, onSettings)
         }
         BodyCard(store, levels) { measuring = true }
