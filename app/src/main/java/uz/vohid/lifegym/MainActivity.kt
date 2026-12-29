@@ -4,6 +4,14 @@ package uz.vohid.lifegym
 
 import android.graphics.Color.TRANSPARENT
 import android.os.Bundle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.animateContentSize
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -86,15 +94,32 @@ private fun App(store: Store) {
                 }
             }
         }
-        if (screen == "") {
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                tabs.forEachIndexed { i, name ->
-                    Box(Modifier.tap { tab = i }.heightIn(min = 48.dp).widthIn(min = 56.dp), contentAlignment = Alignment.Center) {
-                        Text(name, color = if (i == tab) Ink else Muted, fontSize = 13.sp,
-                            fontWeight = if (i == tab) FontWeight.SemiBold else FontWeight.Normal)
-                    }
-                }
-            }
+        if (screen == "") NavBar(tab) { tab = it }
+    }
+}
+
+private val tabIcons = listOf(R.drawable.nav_home, R.drawable.nav_calendar, R.drawable.nav_progress, R.drawable.nav_body)
+
+/** Qora kapsula: faqat tanlangan bo‘limning nomi ko‘rinadi. */
+@Composable
+private fun ColumnScope.NavBar(current: Int, onSelect: (Int) -> Unit) = Row(
+    Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 8.dp)
+        .clip(CircleShape).background(Ink).padding(8.dp),
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+) {
+    tabs.forEachIndexed { i, name ->
+        val active = i == current
+        Row(
+            Modifier.semantics { contentDescription = name; this.selected = active }
+                .tap { onSelect(i) }.height(52.dp).widthIn(min = 52.dp).clip(CircleShape)
+                .background(if (active) Color.White else Color.Transparent)
+                .animateContentSize(tween(220)).padding(horizontal = if (active) 18.dp else 0.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(tabIcons[i]), contentDescription = null, tint = if (active) Ink else Color(0xFFAEAEB2))
+            if (active) Text(name, Modifier.padding(start = 8.dp), color = Ink, fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
