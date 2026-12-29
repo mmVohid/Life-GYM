@@ -22,9 +22,9 @@ private fun signed(diff: Double): String {
 
 /** O‘lchovlar oynasi: faqat foydalanuvchi o‘zgartirgan maydonlar yoziladi. */
 @Composable
-fun MeasureSheet(store: Store, startWithGoal: Boolean, onDismiss: () -> Unit, onHistory: () -> Unit) {
+fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
     val data = store.data
-    var tab by remember { mutableIntStateOf(if (startWithGoal) 1 else 0) }
+    var tab by remember { mutableIntStateOf(0) }
     var goals by remember {
         mutableStateOf(Metric.entries.drop(1).associateWith { data.goals[it.name]?.let(::num) ?: "" })
     }
@@ -89,6 +89,7 @@ fun MeasureSheet(store: Store, startWithGoal: Boolean, onDismiss: () -> Unit, on
                     }
                 }
             }
+            Group { Toggle("Konturni ko‘rsatish", data.showGoal) { on -> store.update { it.copy(showGoal = on) } } }
             Text("Bo‘sh qolgan o‘lcham hozirgidek chiziladi.", Modifier.padding(horizontal = 20.dp), color = Muted, fontSize = 13.sp)
         }
         val wrongHeight = height.isNotBlank() && height.toIntOrNull()?.let { it in heightRange } != true

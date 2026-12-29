@@ -28,6 +28,7 @@ data class Data(
     val muscles: Map<String, String> = emptyMap(),
     /** [Metric] nomi → maqsad qiymati. */
     val goals: Map<String, Double> = emptyMap(),
+    val showGoal: Boolean = false,
 )
 
 val defaultPlan = listOf(
@@ -49,7 +50,7 @@ fun Data.toJson(): String = JSONObject()
     .put("plan", JSONArray(plan.map { JSONObject().put("n", it.name).put("e", JSONArray(it.exercises)) }))
     .put("rest", restSeconds).put("goal", weeklyGoal).put("sound", sound).put("vibrate", vibrate)
     .put("height", height).put("age", age).put("muscles", JSONObject(muscles))
-    .put("goals", JSONObject(goals))
+    .put("goals", JSONObject(goals)).put("showGoal", showGoal)
     .toString()
 
 private fun <T> JSONArray.map(f: (JSONObject) -> T): List<T> = (0 until length()).map { f(getJSONObject(it)) }
@@ -79,6 +80,7 @@ fun parseData(text: String): Data {
         age = o.optInt("age"),
         muscles = o.optJSONObject("muscles")?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } }.orEmpty(),
         goals = o.optJSONObject("goals")?.let { g -> g.keys().asSequence().associateWith { g.getDouble(it) } }.orEmpty(),
+        showGoal = o.optBoolean("showGoal"),
     )
 }
 

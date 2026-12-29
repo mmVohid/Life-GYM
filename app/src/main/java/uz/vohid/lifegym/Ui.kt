@@ -104,8 +104,8 @@ fun Line(left: String, right: String = "", color: Color = Muted, onClick: (() ->
 }
 
 @Composable
-fun TextLink(text: String, color: Color = Muted, size: Int = 15, onClick: () -> Unit) = Box(
-    Modifier.tap(onClick).heightIn(min = 44.dp).widthIn(min = 44.dp), contentAlignment = Alignment.Center,
+fun TextLink(text: String, color: Color = Muted, size: Int = 15, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.tap(onClick).heightIn(min = 44.dp).widthIn(min = 44.dp), contentAlignment = Alignment.Center,
 ) { Text(text, color = color, fontSize = size.sp) }
 
 @Composable

@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,22 +47,12 @@ private val quotes = listOf(
 )
 
 @Composable
-private fun Value(label: String, value: Double?, unit: String, end: Boolean = false, goal: Double? = null) =
-    Column(horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
-        Text(label, color = Muted, fontSize = 12.sp)
-        Text(value?.takeIf { it > 0 }?.let { "${num(it)} $unit" } ?: "—", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        if (goal != null) Text("→ ${num(goal)} $unit", color = Muted, fontSize = 12.sp)
-    }
-
-@Composable
 fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
     val data = store.data
     val today = LocalDate.now()
     val muscles = remember(data.sets, data.muscles, today) { progress(data.sets, data.muscles, today) }
     val levels = muscles.mapValues { it.value.level }
     var measuring by rememberSaveable { mutableStateOf(false) }
-    var goalTab by rememberSaveable { mutableStateOf(false) }
-    var showGoal by rememberSaveable { mutableStateOf(false) }
     var showLevels by rememberSaveable { mutableStateOf(false) }
 
     Screen {
@@ -69,13 +60,7 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
             Text("Profil", Modifier.weight(1f), fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
             RoundButton(R.drawable.ic_settings, "Sozlamalar", Color.White, Ink, onSettings)
         }
-        BodyCard(
-            store, levels, showGoal && data.goals.isNotEmpty(),
-            onLevels = { showLevels = true },
-            // Maqsad hali yo‘q bo‘lsa, tugma uni kiritishni ochadi.
-            onGoal = { if (data.goals.isEmpty()) { showGoal = true; goalTab = true; measuring = true } else showGoal = !showGoal },
-            onMeasure = { goalTab = false; measuring = true },
-        )
+        BodyCard(store, levels, onLevels = { showLevels = true }, onMeasure = { measuring = true })
 
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
         val days = data.sets.filter { it.date >= monday }.map { it.date }.distinct().size
@@ -93,7 +78,7 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
         val unknown = data.sets.map { it.exercise }.distinct().count { musclesOf(it, data.muscles).isEmpty() }
         LevelSheet(muscles, unknown) { showLevels = false }
     }
-    if (measuring) MeasureSheet(store, goalTab, { measuring = false }) { measuring = false; onBody() }
+    if (measuring) MeasureSheet(store, { measuring = false }) { measuring = false; onBody() }
 }
 
 @Composable
@@ -142,66 +127,51 @@ private fun RoundButton(icon: Int, label: String, color: Color, tint: Color, onC
     contentAlignment = Alignment.Center,
 ) { Icon(painterResource(icon), contentDescription = null, tint = tint) }
 
-/** Tana chizmasi: tugma yoki gorizontal surish bilan aylanadi. */
+/** Tana chizmasi: barmoq bilan yon tomonga surilsa aylanadi. */
 @Composable
-private fun BodyCard(
-    store: Store, levels: Map<Muscle, Int>, showGoal: Boolean,
-    onLevels: () -> Unit, onGoal: () -> Unit, onMeasure: () -> Unit,
-) {
+private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onLevels: () -> Unit, onMeasure: () -> Unit) {
     val data = store.data
-    fun goalOf(metric: Metric) = if (showGoal) metric.goalIn(data) else null
     val shape = shapeOf({ latest(data.measures, it) }, data.height)
-    val goalShape = if (showGoal) shapeOf({ it.goalIn(data) ?: latest(data.measures, it) }, data.height) else null
+    val goalShape = if (data.showGoal && data.goals.isNotEmpty()) {
+        shapeOf({ it.goalIn(data) ?: latest(data.measures, it) }, data.height)
+    } else null
     var turns by rememberSaveable { mutableIntStateOf(0) }
     val angle by animateFloatAsState(turns * 180f, tween(500), label = "turn")
     val turned = ((angle % 360f) + 360f) % 360f
     val back = turned > 90f && turned < 270f
     var dragged by remember { mutableFloatStateOf(0f) }
+    val weight = latest(data.measures, Metric.VAZN)?.let { "${num(it)} kg" } ?: "— kg"
+    val height = if (data.height > 0) "${data.height} sm" else "— sm"
 
     Box(
-        Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(24.dp)).background(Color.White)
+        Modifier.fillMaxWidth().height(460.dp).clip(RoundedCornerShape(24.dp)).background(Color.White)
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragged = 0f },
                     onDragEnd = { if (abs(dragged) > 40.dp.toPx()) turns += if (dragged > 0) 1 else -1 },
                 ) { _, amount -> dragged += amount }
             }
-            .padding(12.dp),
+            .padding(8.dp),
     ) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                Value("Ko‘krak", latest(data.measures, Metric.KOKRAK), "sm", goal = goalOf(Metric.KOKRAK))
-                Value("Bel", latest(data.measures, Metric.BEL), "sm", goal = goalOf(Metric.BEL))
-                Value("Son", latest(data.measures, Metric.SON), "sm", goal = goalOf(Metric.SON))
-            }
-            BodyFigure(
-                levels,
-                Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp).graphicsLayer {
+        BodyFigure(
+            levels,
+            Modifier.fillMaxSize().padding(top = 16.dp, bottom = 48.dp)
+                // Ekran o‘quvchi uchun surish o‘rniga amal.
+                .semantics { onClick("Aylantirish") { turns++; true } }
+                .graphicsLayer {
                     rotationY = if (back) turned - 180f else if (turned >= 270f) turned - 360f else turned
                     cameraDistance = 14f * density
                 },
-                backSide = back, shape = shape, goal = goalShape,
-            )
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                Value("Vazn", latest(data.measures, Metric.VAZN), "kg", true)
-                Value("Biceps", latest(data.measures, Metric.BICEPS), "sm", true, goalOf(Metric.BICEPS))
-                Value("Bo‘y", data.height.toDouble(), "sm", true)
-            }
-        }
-        Row(
-            Modifier.align(Alignment.TopStart).tap(onLevels).height(48.dp).clip(CircleShape).background(Ink)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Lvl ${overallLevel(levels)}", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("›", Modifier.padding(start = 8.dp), color = Color(0xFFAEAEB2))
-        }
-        RoundButton(R.drawable.ic_ruler, "O‘lchovlarni kiritish", Bg, Ink, onMeasure, Modifier.align(Alignment.TopEnd))
-        RoundButton(
-            R.drawable.ic_target, "Maqsadni ko‘rsatish", if (showGoal) Ink else Bg, if (showGoal) Color.White else Ink,
-            onGoal, Modifier.align(Alignment.TopEnd).padding(end = 56.dp),
+            backSide = back, shape = shape, goal = goalShape,
         )
-        RoundButton(R.drawable.ic_rotate, "Tanani aylantirish", Ink, Color.White, { turns++ }, Modifier.align(Alignment.BottomEnd))
-        Text(if (back) "Orqa" else "Oldi", Modifier.align(Alignment.BottomStart).padding(8.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        TextLink("Lvl ${overallLevel(levels)} ›", Ink, 16, Modifier.align(Alignment.TopStart).padding(horizontal = 12.dp), onLevels)
+        Box(
+            Modifier.align(Alignment.TopEnd).semantics { contentDescription = "O‘lchovlar" }.tap(onMeasure).size(48.dp),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_ruler), contentDescription = null, tint = Ink) }
+        Text(
+            "$weight  ·  $height",
+            Modifier.align(Alignment.BottomCenter).tap(onMeasure).padding(12.dp), fontWeight = FontWeight.SemiBold,
+        )
     }
 }
