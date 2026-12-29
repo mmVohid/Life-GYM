@@ -96,7 +96,7 @@ private fun Stepper(label: String, value: String, minus: () -> Unit, plus: () ->
         @Composable
         fun round(sign: String, what: String, onClick: () -> Unit) = Box(
             Modifier.semantics { contentDescription = "$label: $what" }.tap(onClick)
-                .size(56.dp).clip(CircleShape).background(Color.White),
+                .size(56.dp).clip(CircleShape).background(Surface),
             contentAlignment = Alignment.Center,
         ) { Text(sign, fontSize = 26.sp) }
         round("−", "kamaytirish", minus)
@@ -187,8 +187,8 @@ fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String)
                 restEnd = SystemClock.elapsedRealtime() + data.restSeconds * 1000L
             }
         }
-        if (position >= 0 && position < list.lastIndex) BigButton("Keyingi mashq", Color.White, Ink) { onExercise(list[position + 1]) }
-        else BigButton("Tugatish", Color.White, Ink, onDone)
+        if (position >= 0 && position < list.lastIndex) BigButton("Keyingi mashq", Surface, Ink) { onExercise(list[position + 1]) }
+        else BigButton("Tugatish", Surface, Ink, onDone)
     }) {
         TextLink("‹ Orqaga") { onDone() }
         Title(
@@ -230,7 +230,7 @@ fun CalendarScreen(store: Store) {
             TextLink("‹", Ink, 32) { monthText = month.minusMonths(1).toString() }
             TextLink("›", Ink, 32) { monthText = month.plusMonths(1).toString() }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).padding(10.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Surface).padding(10.dp)) {
             Row(Modifier.padding(vertical = 8.dp)) {
                 listOf("Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya").forEach { Text(it, Modifier.weight(1f), color = Muted, textAlign = TextAlign.Center, fontSize = 12.sp) }
             }
@@ -247,7 +247,7 @@ fun CalendarScreen(store: Store) {
                                         .background(if (date in trained) Ink else Color.Transparent)
                                         .border(1.5.dp, if (date == selected) Ink else Color.Transparent, CircleShape),
                                     contentAlignment = Alignment.Center,
-                                ) { Text("$n", color = if (date in trained) Color.White else Ink, fontSize = 15.sp) }
+                                ) { Text("$n", color = if (date in trained) OnInk else Ink, fontSize = 15.sp) }
                             }
                         }
                     }

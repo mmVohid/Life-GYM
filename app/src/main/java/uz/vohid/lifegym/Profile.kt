@@ -58,14 +58,14 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
     Screen {
         Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Profil", Modifier.weight(1f), fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
-            RoundButton(R.drawable.ic_settings, "Sozlamalar", Color.White, Ink, onSettings)
+            RoundButton(R.drawable.ic_settings, "Sozlamalar", Surface, Ink, onSettings)
         }
         BodyCard(store, levels, onLevels = { showLevels = true }, onMeasure = { measuring = true })
 
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
         val days = data.sets.filter { it.date >= monday }.map { it.date }.distinct().size
         val remaining = data.weeklyGoal - days
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ink).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (darkTheme) Surface else Night).padding(20.dp)) {
             Text(quotes[today.dayOfYear % quotes.size], color = Color.White, fontWeight = FontWeight.SemiBold)
             Text(
                 "Bu hafta $days/${data.weeklyGoal} mashg‘ulot. " + if (remaining > 0) "Yana $remaining ta qoldi." else "Maqsad bajarildi.",
@@ -104,7 +104,7 @@ private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onLevels: () -> Uni
     val height = if (data.height > 0) "${data.height} sm" else "— sm"
 
     Box(
-        Modifier.fillMaxWidth().height(460.dp).clip(RoundedCornerShape(24.dp)).background(Color.White)
+        Modifier.fillMaxWidth().height(460.dp).clip(RoundedCornerShape(24.dp)).background(Surface)
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragged = 0f },

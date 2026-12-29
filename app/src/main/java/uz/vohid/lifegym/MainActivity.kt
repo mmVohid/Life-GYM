@@ -24,6 +24,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -41,12 +43,26 @@ import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        val bars = SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         val store = Store(applicationContext)
         setContent {
-            MaterialTheme(lightColorScheme(primary = Ink, onPrimary = Color.White, background = Bg, surface = Bg, onSurface = Ink)) {
+            val dark = when (store.data.theme) {
+                "light" -> false
+                "dark" -> true
+                else -> isSystemInDarkTheme()
+            }
+            // Ranglar o‘qilishidan oldin o‘rnatiladi.
+            darkTheme = dark
+            LaunchedEffect(dark) {
+                val bars = if (dark) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            val scheme = if (dark) {
+                darkColorScheme(primary = Ink, onPrimary = OnInk, background = Bg, surface = Bg, onSurface = Ink)
+            } else {
+                lightColorScheme(primary = Ink, onPrimary = OnInk, background = Bg, surface = Bg, onSurface = Ink)
+            }
+            MaterialTheme(scheme) {
                 CompositionLocalProvider(
                     LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Inter, fontSize = 16.sp, color = Ink),
                     // Android'ning cho‘zilish effekti o‘chiriladi.
@@ -114,7 +130,7 @@ private fun NavBar(current: Int, onSelect: (Int) -> Unit) = Row(
 
 @Composable
 private fun Capsule(items: IntRange, current: Int, onSelect: (Int) -> Unit) = Row(
-    Modifier.clip(CircleShape).background(Ink).padding(6.dp),
+    Modifier.clip(CircleShape).background(Night).padding(6.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
 ) {
     items.forEach { i ->
@@ -128,8 +144,8 @@ private fun Capsule(items: IntRange, current: Int, onSelect: (Int) -> Unit) = Ro
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(tabIcons[i]), contentDescription = null, tint = if (active) Ink else Color(0xFFAEAEB2))
-            if (active) Text(name, Modifier.padding(start = 8.dp), color = Ink, fontSize = 14.sp,
+            Icon(painterResource(tabIcons[i]), contentDescription = null, tint = if (active) Night else Color(0xFFAEAEB2))
+            if (active) Text(name, Modifier.padding(start = 8.dp), color = Night, fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }

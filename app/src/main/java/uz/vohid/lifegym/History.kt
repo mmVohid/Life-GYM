@@ -115,7 +115,7 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
             else -> null
         }
         if (problem != null) Text(problem, Modifier.padding(horizontal = 20.dp), color = Red, fontSize = 13.sp)
-        BigButton("Saqlash", if (problem == null) Ink else Sep, if (problem == null) Color.White else Muted) {
+        BigButton("Saqlash", if (problem == null) Ink else Sep, if (problem == null) OnInk else Muted) {
             if (problem != null) return@BigButton
             val changed = touched.mapNotNull { metric ->
                 values.getValue(metric).toNumber()?.takeIf { it > 0 }?.let { metric to it }
@@ -161,9 +161,9 @@ fun HistoryScreen(store: Store, onBack: () -> Unit) {
             Metric.entries.forEachIndexed { i, item ->
                 Box(
                     Modifier.tap { metricIndex = i }.height(40.dp).clip(CircleShape)
-                        .background(if (i == metricIndex) Ink else Color.White).padding(horizontal = 16.dp),
+                        .background(if (i == metricIndex) Ink else Surface).padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(item.title, color = if (i == metricIndex) Color.White else Muted, fontSize = 13.sp) }
+                ) { Text(item.title, color = if (i == metricIndex) OnInk else Muted, fontSize = 13.sp) }
             }
         }
         Segmented(listOf("1 oy", "3 oy", "1 yil"), period) { period = it }
@@ -210,8 +210,8 @@ fun HistoryScreen(store: Store, onBack: () -> Unit) {
             when (mode) {
                 0 -> {
                     SheetTitle(pretty(date), "${metric.title} · ${num(value)} ${metric.unit}")
-                    BigButton("Tahrirlash", Color.White, Ink) { text = num(value); mode = 1 }
-                    BigButton("O‘chirish", Color.White, Red) { mode = 2 }
+                    BigButton("Tahrirlash", Surface, Ink) { text = num(value); mode = 1 }
+                    BigButton("O‘chirish", Surface, Red) { mode = 2 }
                     BigButton("Bekor qilish", Sep, Ink) { date = "" }
                 }
                 1 -> {
@@ -227,7 +227,7 @@ fun HistoryScreen(store: Store, onBack: () -> Unit) {
                 else -> {
                     SheetTitle("O‘chirilsinmi?", "${pretty(date)}: ${metric.title.lowercase()} yozuvi o‘chadi")
                     BigButton("O‘chirish", Red) { save(0.0) }
-                    BigButton("Bekor qilish", Color.White, Ink) { date = "" }
+                    BigButton("Bekor qilish", Surface, Ink) { date = "" }
                 }
             }
         }

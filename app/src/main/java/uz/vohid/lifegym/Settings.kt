@@ -58,6 +58,11 @@ fun SettingsScreen(store: Store, onPlan: () -> Unit, onBack: () -> Unit) {
     Screen {
         TextLink("‹ Orqaga") { onBack() }
         Title("", "Sozlamalar")
+        Caption("Ko‘rinish")
+        val themes = listOf("system", "light", "dark")
+        Segmented(listOf("Tizim", "Oq", "Qora"), themes.indexOf(data.theme).coerceAtLeast(0)) { i ->
+            store.update { it.copy(theme = themes[i]) }
+        }
         Caption("Mashg‘ulot")
         Group {
             Line("Mashg‘ulot rejasi", "${data.plan.size} kun ›", onClick = onPlan)
@@ -89,7 +94,7 @@ fun SettingsScreen(store: Store, onPlan: () -> Unit, onBack: () -> Unit) {
             Text("Tiklansinmi?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Hozirgi ma’lumotlar o‘rniga nusxadagi ${backup.sets.size} ta set va ${backup.measures.size} ta o‘lchov yoziladi.", color = Muted)
             BigButton("Tiklash") { store.update { backup }; pending = null; toast("Tiklandi") }
-            BigButton("Bekor qilish", Color.White, Ink) { pending = null }
+            BigButton("Bekor qilish", Surface, Ink) { pending = null }
         }
     }
 }
@@ -153,9 +158,9 @@ fun PlanScreen(store: Store, onBack: () -> Unit) {
                         changeDay { it.copy(exercises = it.exercises.moved(at, at + 1)) }
                     }
                 }
-                BigButton("Nomini o‘zgartirish", Color.White, Ink) { text = selected; panel = Panel.RENAME }
-                BigButton("Mushak · ${muscleOf(selected)?.title ?: "tanlanmagan"}", Color.White, Ink) { panel = Panel.MUSCLE }
-                BigButton("Rejadan o‘chirish", Color.White, Red) { changeDay { it.copy(exercises = it.exercises - selected) }; close() }
+                BigButton("Nomini o‘zgartirish", Surface, Ink) { text = selected; panel = Panel.RENAME }
+                BigButton("Mushak · ${muscleOf(selected)?.title ?: "tanlanmagan"}", Surface, Ink) { panel = Panel.MUSCLE }
+                BigButton("Rejadan o‘chirish", Surface, Red) { changeDay { it.copy(exercises = it.exercises - selected) }; close() }
                 BigButton("Tayyor", Sep, Ink) { close() }
             }
             Panel.RENAME -> {
@@ -201,12 +206,12 @@ fun PlanScreen(store: Store, onBack: () -> Unit) {
                     val name = text.trim()
                     if (name.isNotEmpty()) { changeDay { it.copy(name = name) }; close() }
                 }
-                if (data.plan.size < MAX_DAYS) BigButton("Yangi kun qo‘shish", Color.White, Ink) {
+                if (data.plan.size < MAX_DAYS) BigButton("Yangi kun qo‘shish", Surface, Ink) {
                     editDay = data.plan.size
                     store.update { it.copy(plan = it.plan + Day("${it.plan.size + 1}-kun mashqi", emptyList())) }
                     close()
                 }
-                if (data.plan.size > 1) BigButton("Kunni o‘chirish", Color.White, Red) { panel = Panel.DELETE_DAY }
+                if (data.plan.size > 1) BigButton("Kunni o‘chirish", Surface, Red) { panel = Panel.DELETE_DAY }
             }
             Panel.DELETE_DAY -> {
                 SheetHeading("Kun o‘chirilsinmi?")
@@ -216,7 +221,7 @@ fun PlanScreen(store: Store, onBack: () -> Unit) {
                     editDay = (index - 1).coerceAtLeast(0)
                     close()
                 }
-                BigButton("Bekor qilish", Color.White, Ink) { close() }
+                BigButton("Bekor qilish", Surface, Ink) { close() }
             }
             Panel.NONE -> Unit
         }

@@ -94,8 +94,9 @@ internal fun path(d: String): Path = PathParser().parsePathString(d).toPath()
 
 internal fun musclePaths(backSide: Boolean): Map<Muscle, List<String>> = if (backSide) back else front
 
-private val Skin = Color(0xFFE0E0E5)
-private val Idle = Color(0xFFCBCBD1)
+private val Skin get() = Color(if (darkTheme) 0xFF2C2C2E else 0xFFE0E0E5)
+private val Idle get() = Color(if (darkTheme) 0xFF48484A else 0xFFCBCBD1)
+private val Low get() = Color(if (darkTheme) 0xFF8E8E93 else 0xFFA9A9B0)
 
 private class Figure(val skin: Path, val muscles: Map<Muscle, List<Path>>)
 
@@ -125,7 +126,7 @@ fun BodyFigure(
                     drawPath(body.skin, Skin)
                     body.muscles.forEach { (muscle, paths) ->
                         val level = levels[muscle] ?: 0
-                        val color = if (level == 0) Idle else lerp(Color(0xFFA9A9B0), Ink, (level - 1) / (MAX_LEVEL - 1f))
+                        val color = if (level == 0) Idle else lerp(Low, Ink, (level - 1) / (MAX_LEVEL - 1f))
                         paths.forEach {
                             drawPath(it, color)
                             if (level > 0) drawPath(it, color, style = Stroke(level * 2.1f / MAX_LEVEL, join = StrokeJoin.Round))

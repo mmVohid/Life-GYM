@@ -36,19 +36,16 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.hypot
 
-private val Surface = Color.White
-private val Skin = Color(0xFFE0E0E5)
-private val Idle = Color(0xFFCBCBD1)
-private val Picked = Color(0xFFA9A9B0)
-private val Low = Color(0xFF85858C)
-private val Grey = Muted
-private val Line = Sep
-private val Warn = Red
+private val SheetColor get() = Color(if (darkTheme) 0xFF101012 else 0xFFFFFFFF)
+private val Skin get() = Color(if (darkTheme) 0xFF232326 else 0xFFE0E0E5)
+private val Idle get() = Color(if (darkTheme) 0xFF3A3A3D else 0xFFCBCBD1)
+private val Picked get() = Color(if (darkTheme) 0xFF6E6E73 else 0xFFA9A9B0)
+private val Low get() = Color(if (darkTheme) 0xFFAEAEB2 else 0xFF85858C)
 
 /** Lvl oynasi: katta Lvl, bosiladigan tana va uch guruh chizig‘i. */
 @Composable
 fun LevelSheet(muscles: Map<Muscle, Progress>, unknown: Int, onDismiss: () -> Unit) =
-    Sheet(onDismiss, Surface, Ink) {
+    Sheet(onDismiss, SheetColor, Ink) {
         val levels = muscles.mapValues { it.value.level }
         var turns by rememberSaveable { mutableIntStateOf(0) }
         var picked by rememberSaveable {
@@ -61,7 +58,7 @@ fun LevelSheet(muscles: Map<Muscle, Progress>, unknown: Int, onDismiss: () -> Un
 
         Row {
             Text("${overallLevel(levels)}", fontSize = 96.sp, lineHeight = 96.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (-4).sp)
-            Text("Lvl", Modifier.padding(start = 8.dp, top = 16.dp), color = Grey, fontSize = 13.sp)
+            Text("Lvl", Modifier.padding(start = 8.dp, top = 16.dp), color = Muted, fontSize = 13.sp)
         }
 
         Figure(
@@ -77,21 +74,21 @@ fun LevelSheet(muscles: Map<Muscle, Progress>, unknown: Int, onDismiss: () -> Un
                 val dropping = items.any { muscles[it]?.dropsIn != null }
                 val active = group == size
                 Column(Modifier.weight(1f).tap { group = if (active) null else size }.heightIn(min = 48.dp)) {
-                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Line)) {
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Sep)) {
                         Box(Modifier.fillMaxWidth(trained.toFloat() / items.size).height(3.dp)
-                            .background(if (dropping) Warn else Ink))
+                            .background(if (dropping) Red else Ink))
                     }
                     Text(
                         "${size.title} $trained/${items.size}", Modifier.padding(top = 8.dp), maxLines = 1,
-                        color = if (active) Ink else Grey, fontSize = 12.sp,
+                        color = if (active) Ink else Muted, fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }
             }
         }
-        group?.let { Text("${it.title} mushaklar: haftasiga ${it.weekly} set", color = Grey, fontSize = 12.sp) }
+        group?.let { Text("${it.title} mushaklar: haftasiga ${it.weekly} set", color = Muted, fontSize = 12.sp) }
         if (unknown > 0) {
-            Text("$unknown ta mashq mushakka bog‘lanmagan. Sozlamalardagi rejada mushagini tanlang.", color = Grey, fontSize = 12.sp)
+            Text("$unknown ta mashq mushakka bog‘lanmagan. Sozlamalardagi rejada mushagini tanlang.", color = Muted, fontSize = 12.sp)
         }
     }
 
@@ -186,7 +183,7 @@ private fun Figure(
         }
         if (info != null && point != null) {
             val (muscle, p) = info
-            val color = if (p.dropsIn != null) Warn else Grey
+            val color = if (p.dropsIn != null) Red else Muted
             Canvas(Modifier.fillMaxSize()) {
                 val factor = minOf(size.width / 200f, size.height / 440f)
                 val from = Offset(
@@ -196,7 +193,7 @@ private fun Figure(
                 val knee = Offset(size.width - 92.dp.toPx(), 56.dp.toPx())
                 drawLine(color, from, knee, 1.dp.toPx())
                 drawLine(color, knee, Offset(size.width, knee.y), 1.dp.toPx())
-                drawCircle(Surface, 5.dp.toPx(), from)
+                drawCircle(SheetColor, 5.dp.toPx(), from)
                 drawCircle(color, 3.dp.toPx(), from)
             }
             Column(Modifier.align(Alignment.TopEnd).width(92.dp).padding(top = 32.dp), horizontalAlignment = Alignment.End) {

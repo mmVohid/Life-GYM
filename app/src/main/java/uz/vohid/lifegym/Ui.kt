@@ -1,5 +1,7 @@
 package uz.vohid.lifegym
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.animateContentSize
@@ -44,11 +46,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Bg = Color(0xFFF2F2F7)
-val Ink = Color(0xFF1C1C1E)
-val Muted = Color(0xFF636366)
-val Sep = Color(0xFFE5E5EA)
-val Red = Color(0xFFC4271D)
+/** Qorong‘i rejim; ranglar shunga qarab o‘zgaradi. */
+var darkTheme by mutableStateOf(false)
+
+private fun pick(light: Long, dark: Long) = Color(if (darkTheme) dark else light)
+
+val Bg get() = pick(0xFFF2F2F7, 0xFF000000)
+/** Karta va ikkilamchi tugma foni. */
+val Surface get() = pick(0xFFFFFFFF, 0xFF1C1C1E)
+/** Tanlangan bo‘lak (Segmented). */
+val Raised get() = pick(0xFFFFFFFF, 0xFF48484A)
+val Ink get() = pick(0xFF1C1C1E, 0xFFFFFFFF)
+/** [Ink] fonidagi matn. */
+val OnInk get() = pick(0xFFFFFFFF, 0xFF1C1C1E)
+val Muted get() = pick(0xFF636366, 0xFF98989F)
+val Sep get() = pick(0xFFE5E5EA, 0xFF38383A)
+val Red get() = pick(0xFFC4271D, 0xFFFF6B61)
+/** Ikkala rejimda ham to‘q: pastki panel va motivatsiya kartasi. */
+val Night = Color(0xFF1C1C1E)
 
 val Inter = FontFamily(
     Font(R.font.inter_extralight, FontWeight.ExtraLight),
@@ -89,7 +104,7 @@ fun Caption(text: String) = Text(text, Modifier.padding(start = 20.dp, top = 8.d
 
 @Composable
 fun Group(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).padding(horizontal = 20.dp, vertical = 2.dp),
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Surface).padding(horizontal = 20.dp, vertical = 2.dp),
     content = content,
 )
 
@@ -99,7 +114,7 @@ fun Accordion(
     title: String, info: String, open: Boolean, onToggle: () -> Unit, infoColor: Color = Muted,
     content: @Composable ColumnScope.() -> Unit,
 ) = Column(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).animateContentSize()
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Surface).animateContentSize()
         .padding(horizontal = 20.dp, vertical = 2.dp),
 ) {
     Row(
@@ -136,7 +151,7 @@ fun TextLink(text: String, color: Color = Muted, size: Int = 15, modifier: Modif
 ) { Text(text, color = color, fontSize = size.sp) }
 
 @Composable
-fun BigButton(text: String, color: Color = Ink, content: Color = Color.White, onClick: () -> Unit) = Box(
+fun BigButton(text: String, color: Color = Ink, content: Color = OnInk, onClick: () -> Unit) = Box(
     Modifier.fillMaxWidth().tap(onClick).height(56.dp).clip(CircleShape).background(color),
     contentAlignment = Alignment.Center,
 ) { Text(text, color = content, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
@@ -147,7 +162,7 @@ fun Segmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit) =
         items.forEachIndexed { i, name ->
             Box(
                 Modifier.weight(1f).tap { onSelect(i) }.height(40.dp).clip(CircleShape)
-                    .background(if (i == selected) Color.White else Color.Transparent),
+                    .background(if (i == selected) Raised else Color.Transparent),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(name, color = if (i == selected) Ink else Muted, fontSize = 13.sp, maxLines = 1,
@@ -164,7 +179,7 @@ fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
     Text(label, Modifier.weight(1f))
     val x by animateDpAsState(if (on) 20.dp else 0.dp, label = "toggle")
     Box(Modifier.size(51.dp, 31.dp).clip(CircleShape).background(if (on) Ink else Sep).padding(2.dp)) {
-        Box(Modifier.offset(x = x).size(27.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.offset(x = x).size(27.dp).clip(CircleShape).background(if (on) OnInk else Color.White))
     }
 }
 
