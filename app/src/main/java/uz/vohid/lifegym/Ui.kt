@@ -1,95 +1,182 @@
 package uz.vohid.lifegym
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Card = Color(0xFF1C1C1E)
-val Card2 = Color(0xFF3A3A3C)
-val Muted = Color(0xFF98989F)
-val Pink = Color(0xFFFF375F)
-val Green = Color(0xFFA6FF00)
-val Blue = Color(0xFF00E5FF)
+val Bg = Color(0xFFF2F2F7)
+val Ink = Color(0xFF1C1C1E)
+val Muted = Color(0xFF636366)
+val Sep = Color(0xFFE5E5EA)
+val Red = Color(0xFFC4271D)
+
+val Inter = FontFamily(
+    Font(R.font.inter_extralight, FontWeight.ExtraLight),
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+)
 
 fun num(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 
+/** Ripple o‘rniga iOS kabi xiralashish. */
 @Composable
-fun Title(sub: String, title: String) = Column {
-    Text(sub, color = Muted, fontSize = 13.sp)
-    Text(title, fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp)
+fun Modifier.tap(onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    return alpha(if (pressed) .4f else 1f).clickable(source, indication = null, role = Role.Button, onClick = onClick)
+}
+
+/** Aylanadigan sahifa; [bottom] pastda qotib turadi. */
+@Composable
+fun Screen(bottom: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 24.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
+        )
+        if (bottom != null) Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
+    }
+
+@Composable
+fun Title(sub: String, title: String) = Column(Modifier.padding(bottom = 8.dp)) {
+    Text(sub, color = Muted, fontSize = 15.sp)
+    Text(title, fontSize = 40.sp, fontWeight = FontWeight.Bold, lineHeight = 44.sp, letterSpacing = (-1.2).sp)
 }
 
 @Composable
-fun Box22(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+fun Caption(text: String) = Text(text, Modifier.padding(start = 20.dp, top = 8.dp), color = Muted, fontSize = 13.sp)
+
+@Composable
+fun Group(content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).padding(horizontal = 20.dp, vertical = 2.dp),
+    content = content,
 )
 
 @Composable
-fun Line(left: String, right: String, color: Color = Color.White, onClick: (() -> Unit)? = null) = Row(
-    Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick).padding(vertical = 8.dp) else Modifier),
+fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(Sep))
+
+@Composable
+fun Line(left: String, right: String = "", color: Color = Muted, onClick: (() -> Unit)? = null) = Row(
+    Modifier.fillMaxWidth().then(if (onClick != null) Modifier.tap(onClick) else Modifier)
+        .heightIn(min = 56.dp).padding(vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(left, Modifier.weight(1f))
-    Text(right, color = color, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+    Text(left, Modifier.weight(1f).padding(end = 12.dp))
+    Text(right, color = color, textAlign = TextAlign.End)
 }
 
 @Composable
-fun BigButton(text: String, color: Color = Color.White, content: Color = Color.Black, onClick: () -> Unit) = Button(
-    onClick, Modifier.fillMaxWidth().height(54.dp),
-    colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = content),
-) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+fun TextLink(text: String, color: Color = Muted, size: Int = 15, onClick: () -> Unit) = Box(
+    Modifier.tap(onClick).heightIn(min = 44.dp).widthIn(min = 44.dp), contentAlignment = Alignment.Center,
+) { Text(text, color = color, fontSize = size.sp) }
 
 @Composable
-fun Chips(items: List<String>, selected: Int, onSelect: (Int) -> Unit) =
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+fun BigButton(text: String, color: Color = Ink, content: Color = Color.White, onClick: () -> Unit) = Box(
+    Modifier.fillMaxWidth().tap(onClick).height(56.dp).clip(CircleShape).background(color),
+    contentAlignment = Alignment.Center,
+) { Text(text, color = content, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+
+@Composable
+fun Segmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(CircleShape).background(Sep).padding(3.dp)) {
         items.forEachIndexed { i, name ->
             Box(
-                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp))
-                    .background(if (i == selected) Color.White else Card).clickable { onSelect(i) },
+                Modifier.weight(1f).tap { onSelect(i) }.height(40.dp).clip(CircleShape)
+                    .background(if (i == selected) Color.White else Color.Transparent),
                 contentAlignment = Alignment.Center,
-            ) { Text(name, color = if (i == selected) Color.Black else Muted, fontSize = 14.sp) }
+            ) {
+                Text(name, color = if (i == selected) Ink else Muted, fontSize = 13.sp,
+                    fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Normal)
+            }
         }
     }
 
 @Composable
-fun Rings(values: List<Pair<Float, Color>>, modifier: Modifier) = Canvas(modifier) {
-    val stroke = size.minDimension * 0.095f
-    values.forEachIndexed { i, (part, color) ->
-        val inset = stroke / 2 + i * stroke * 1.2f
-        val box = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
-        val style = Stroke(stroke, cap = StrokeCap.Round)
-        drawArc(color.copy(alpha = .2f), 0f, 360f, false, Offset(inset, inset), box, style = style)
-        if (part > 0f) drawArc(color, -90f, 360f * part.coerceAtMost(1f), false, Offset(inset, inset), box, style = style)
+fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().tap { onChange(!on) }.heightIn(min = 56.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(label, Modifier.weight(1f))
+    val x by animateDpAsState(if (on) 20.dp else 0.dp, label = "toggle")
+    Box(Modifier.size(51.dp, 31.dp).clip(CircleShape).background(if (on) Ink else Sep).padding(2.dp)) {
+        Box(Modifier.offset(x = x).size(27.dp).clip(CircleShape).background(Color.White))
     }
 }
 
+/** Yorliq chapda, qiymat o‘ngda. */
 @Composable
-fun Chart(points: List<Double>, color: Color) {
+fun Field(label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(label, Modifier.padding(end = 16.dp))
+    BasicTextField(
+        value, onChange, Modifier.weight(1f).padding(vertical = 16.dp), singleLine = true,
+        textStyle = LocalTextStyle.current.copy(color = Ink, textAlign = TextAlign.End),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard), cursorBrush = SolidColor(Ink),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    containerColor = Bg, contentColor = Ink, tonalElevation = 0.dp,
+) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+    )
+}
+
+@Composable
+fun Chart(points: List<Double>) {
     if (points.size < 2) {
-        Text("Grafik uchun kamida 2 kunlik yozuv kerak", color = Muted, fontSize = 13.sp)
+        Text("Grafik uchun kamida 2 kunlik yozuv kerak", Modifier.padding(vertical = 12.dp), color = Muted, fontSize = 13.sp)
         return
     }
-    Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+    Canvas(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(80.dp)) {
         val min = points.min()
         val range = (points.max() - min).takeIf { it > 0 } ?: 1.0
-        val pad = 4.dp.toPx()
+        val pad = 5.dp.toPx()
         fun at(i: Int) = Offset(
             pad + (size.width - 2 * pad) * i / (points.size - 1),
             (size.height - pad - (size.height - 2 * pad) * ((points[i] - min) / range)).toFloat(),
@@ -98,13 +185,7 @@ fun Chart(points: List<Double>, color: Color) {
             moveTo(at(0).x, at(0).y)
             for (i in 1 until points.size) lineTo(at(i).x, at(i).y)
         }
-        val fill = Path().apply {
-            addPath(line)
-            lineTo(size.width - pad, size.height)
-            lineTo(pad, size.height)
-            close()
-        }
-        drawPath(fill, color.copy(alpha = .15f))
-        drawPath(line, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(line, Ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(Ink, 4.dp.toPx(), at(points.lastIndex))
     }
 }
