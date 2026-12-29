@@ -22,8 +22,12 @@ private fun signed(diff: Double): String {
 
 /** O‘lchovlar oynasi: faqat foydalanuvchi o‘zgartirgan maydonlar yoziladi. */
 @Composable
-fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
+fun MeasureSheet(store: Store, startWithGoal: Boolean, onDismiss: () -> Unit, onHistory: () -> Unit) {
     val data = store.data
+    var tab by remember { mutableIntStateOf(if (startWithGoal) 1 else 0) }
+    var goals by remember {
+        mutableStateOf(Metric.entries.drop(1).associateWith { data.goals[it.name]?.let(::num) ?: "" })
+    }
     val initial = remember {
         Metric.entries.associateWith { metric -> latest(data.measures, metric)?.let(::num) ?: "" }
     }
@@ -43,6 +47,8 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
             Text("O‘lchovlar", Modifier.weight(1f), fontSize = 24.sp, fontWeight = FontWeight.Bold)
             TextLink("Tarix ›") { onHistory() }
         }
+        Segmented(listOf("Hozirgi", "Maqsad"), tab) { tab = it }
+        if (tab == 0) {
         Caption("Asosiy")
         Group {
             field(Metric.VAZN, "Vazn, kg")
@@ -56,6 +62,26 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
                 field(metric, metric.title)
             }
         }
+        } else {
+            Caption("Maqsad o‘lchamlari, sm")
+            Group {
+                goals.keys.forEachIndexed { i, metric ->
+                    if (i > 0) Divider()
+                    val now = values.getValue(metric).toNumber()?.takeIf { it > 0 }
+                    val goal = goals.getValue(metric).toNumber()?.takeIf { it > 0 }
+                    val note = when {
+                        now == null -> ""
+                        goal == null -> "Hozir ${num(now)}"
+                        goal == now -> "Hozir ${num(now)} · maqsadda"
+                        else -> "Hozir ${num(now)} · yana ${signed(goal - now)}"
+                    }
+                    Field(metric.title, goals.getValue(metric), KeyboardType.Decimal, "kiriting", note) {
+                        goals = goals + (metric to it.take(6))
+                    }
+                }
+            }
+            Text("Bo‘sh qolgan o‘lcham hozirgidek chiziladi.", Modifier.padding(horizontal = 20.dp), color = Muted, fontSize = 13.sp)
+        }
         BigButton("Saqlash") {
             val changed = touched.mapNotNull { metric ->
                 values.getValue(metric).toNumber()?.takeIf { it > 0 }?.let { metric to it }
@@ -64,6 +90,9 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
                 it.copy(
                     measures = record(it.measures, LocalDate.now().toString(), changed),
                     height = height.toIntOrNull() ?: 0,
+                    goals = goals.mapNotNull { (metric, text) ->
+                        text.toNumber()?.takeIf { v -> v > 0 }?.let { v -> metric.name to v }
+                    }.toMap(),
                 )
             }
             onDismiss()

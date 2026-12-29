@@ -144,12 +144,15 @@ fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
 /** Yorliq chapda, qiymat o‘ngda. */
 @Composable
 fun Field(
-    label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, hint: String = "",
+    label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, hint: String = "", note: String = "",
     onChange: (String) -> Unit,
 ) = Row(
     Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(label, Modifier.padding(end = 16.dp))
+    Column(Modifier.padding(end = 16.dp)) {
+        Text(label)
+        if (note.isNotEmpty()) Text(note, color = Muted, fontSize = 12.sp)
+    }
     BasicTextField(
         value, onChange, Modifier.weight(1f).padding(vertical = 16.dp), singleLine = true,
         textStyle = LocalTextStyle.current.copy(color = Ink, textAlign = TextAlign.End),

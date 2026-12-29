@@ -2,11 +2,13 @@ package uz.vohid.lifegym
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -90,33 +92,48 @@ private val back: Map<Muscle, List<String>> = mapOf(
 
 private fun path(d: String): Path = PathParser().parsePathString(d).toPath()
 
-private val silhouette by lazy { path(SILHOUETTE) }
-private val frontPaths by lazy { front.mapValues { (_, list) -> list.map(::path) } }
-private val backPaths by lazy { back.mapValues { (_, list) -> list.map(::path) } }
-
 private val Skin = Color(0xFFE0E0E5)
 private val Idle = Color(0xFFCBCBD1)
 
-/** [levels] bo‘yicha mushaklar to‘qlashadi va biroz qalinlashadi. */
+private class Figure(val skin: Path, val muscles: Map<Muscle, List<Path>>)
+
+private fun figure(shape: BodyShape, backSide: Boolean) = Figure(
+    path(warp(SILHOUETTE, shape)),
+    (if (backSide) back else front).mapValues { (_, list) -> list.map { path(warp(it, shape)) } },
+)
+
+/**
+ * [levels] bo‘yicha mushaklar to‘qlashadi, [shape] o‘lchamlarga qarab kengayadi.
+ * [goal] berilsa, maqsad tanasi punktir bilan chiziladi.
+ */
 @Composable
-fun BodyFigure(levels: Map<Muscle, Int>, modifier: Modifier, backSide: Boolean = false) = Canvas(
-    modifier.semantics { contentDescription = if (backSide) "Tana, orqa tomoni" else "Tana, old tomoni" },
+fun BodyFigure(
+    levels: Map<Muscle, Int>, modifier: Modifier, backSide: Boolean = false,
+    shape: BodyShape = BodyShape(), goal: BodyShape? = null,
 ) {
-    val factor = minOf(size.width / 200f, size.height / 440f)
-    translate((size.width - 200f * factor) / 2f, (size.height - 440f * factor) / 2f) { scale(factor, factor, pivot = Offset.Zero) {
-        drawOval(Skin, Offset(82f, 10f), Size(36f, 46f))
-        for (mirror in listOf(1f, -1f)) {
-            scale(mirror, 1f, pivot = Offset(100f, 0f)) {
-                drawPath(silhouette, Skin)
-                (if (backSide) backPaths else frontPaths).forEach { (muscle, paths) ->
-                    val level = levels[muscle] ?: 0
-                    val color = if (level == 0) Idle else lerp(Color(0xFFA9A9B0), Ink, (level - 1) / (MAX_LEVEL - 1f))
-                    paths.forEach {
-                        drawPath(it, color)
-                        if (level > 0) drawPath(it, color, style = Stroke(level * 2.1f / MAX_LEVEL, join = StrokeJoin.Round))
+    val body = remember(shape, backSide) { figure(shape, backSide) }
+    // Z olib tashlanadi: aks holda o‘rtada ham chiziq chiqadi.
+    val outline = remember(goal) { goal?.let { path(warp(SILHOUETTE, it).removeSuffix("Z")) } }
+    Canvas(modifier.semantics { contentDescription = if (backSide) "Tana, orqa tomoni" else "Tana, old tomoni" }) {
+        val factor = minOf(size.width / 200f, size.height / 440f)
+        translate((size.width - 200f * factor) / 2f, (size.height - 440f * factor) / 2f) { scale(factor, factor, pivot = Offset.Zero) {
+            drawOval(Skin, Offset(82f, 10f), Size(36f, 46f))
+            for (mirror in listOf(1f, -1f)) {
+                scale(mirror, 1f, pivot = Offset(100f, 0f)) {
+                    drawPath(body.skin, Skin)
+                    body.muscles.forEach { (muscle, paths) ->
+                        val level = levels[muscle] ?: 0
+                        val color = if (level == 0) Idle else lerp(Color(0xFFA9A9B0), Ink, (level - 1) / (MAX_LEVEL - 1f))
+                        paths.forEach {
+                            drawPath(it, color)
+                            if (level > 0) drawPath(it, color, style = Stroke(level * 2.1f / MAX_LEVEL, join = StrokeJoin.Round))
+                        }
+                    }
+                    if (outline != null) {
+                        drawPath(outline, Ink, style = Stroke(1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
                     }
                 }
             }
-        }
-    } }
+        } }
+    }
 }

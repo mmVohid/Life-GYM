@@ -46,10 +46,11 @@ private val quotes = listOf(
 )
 
 @Composable
-private fun Value(label: String, value: Double?, unit: String, end: Boolean = false) =
+private fun Value(label: String, value: Double?, unit: String, end: Boolean = false, goal: Double? = null) =
     Column(horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
         Text(label, color = Muted, fontSize = 12.sp)
         Text(value?.takeIf { it > 0 }?.let { "${num(it)} $unit" } ?: "—", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        if (goal != null) Text("→ ${num(goal)} $unit", color = Muted, fontSize = 12.sp)
     }
 
 @Composable
@@ -59,6 +60,8 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
     val muscles = remember(data.sets, data.muscles, today) { progress(data.sets, data.muscles, today) }
     val levels = muscles.mapValues { it.value.level }
     var measuring by rememberSaveable { mutableStateOf(false) }
+    var goalTab by rememberSaveable { mutableStateOf(false) }
+    var showGoal by rememberSaveable { mutableStateOf(false) }
     var showLevels by rememberSaveable { mutableStateOf(false) }
 
     Screen {
@@ -66,7 +69,13 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
             Text("Profil", Modifier.weight(1f), fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
             RoundButton(R.drawable.ic_settings, "Sozlamalar", Color.White, Ink, onSettings)
         }
-        BodyCard(store, levels, { showLevels = true }) { measuring = true }
+        BodyCard(
+            store, levels, showGoal && data.goals.isNotEmpty(),
+            onLevels = { showLevels = true },
+            // Maqsad hali yo‘q bo‘lsa, tugma uni kiritishni ochadi.
+            onGoal = { if (data.goals.isEmpty()) { showGoal = true; goalTab = true; measuring = true } else showGoal = !showGoal },
+            onMeasure = { goalTab = false; measuring = true },
+        )
 
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
         val days = data.sets.filter { it.date >= monday }.map { it.date }.distinct().size
@@ -84,7 +93,7 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
         val unknown = data.sets.map { it.exercise }.distinct().count { musclesOf(it, data.muscles).isEmpty() }
         LevelSheet(muscles, unknown) { showLevels = false }
     }
-    if (measuring) MeasureSheet(store, { measuring = false }) { measuring = false; onBody() }
+    if (measuring) MeasureSheet(store, goalTab, { measuring = false }) { measuring = false; onBody() }
 }
 
 @Composable
@@ -135,8 +144,14 @@ private fun RoundButton(icon: Int, label: String, color: Color, tint: Color, onC
 
 /** Tana chizmasi: tugma yoki gorizontal surish bilan aylanadi. */
 @Composable
-private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onLevels: () -> Unit, onMeasure: () -> Unit) {
+private fun BodyCard(
+    store: Store, levels: Map<Muscle, Int>, showGoal: Boolean,
+    onLevels: () -> Unit, onGoal: () -> Unit, onMeasure: () -> Unit,
+) {
     val data = store.data
+    fun goalOf(metric: Metric) = if (showGoal) data.goals[metric.name] else null
+    val shape = shapeOf({ latest(data.measures, it) }, data.height)
+    val goalShape = if (showGoal) shapeOf({ data.goals[it.name] ?: latest(data.measures, it) }, data.height) else null
     var turns by rememberSaveable { mutableIntStateOf(0) }
     val angle by animateFloatAsState(turns * 180f, tween(500), label = "turn")
     val turned = ((angle % 360f) + 360f) % 360f
@@ -155,9 +170,9 @@ private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onLevels: () -> Uni
     ) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                Value("Ko‘krak", latest(data.measures, Metric.KOKRAK), "sm")
-                Value("Bel", latest(data.measures, Metric.BEL), "sm")
-                Value("Son", latest(data.measures, Metric.SON), "sm")
+                Value("Ko‘krak", latest(data.measures, Metric.KOKRAK), "sm", goal = goalOf(Metric.KOKRAK))
+                Value("Bel", latest(data.measures, Metric.BEL), "sm", goal = goalOf(Metric.BEL))
+                Value("Son", latest(data.measures, Metric.SON), "sm", goal = goalOf(Metric.SON))
             }
             BodyFigure(
                 levels,
@@ -165,11 +180,11 @@ private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onLevels: () -> Uni
                     rotationY = if (back) turned - 180f else if (turned >= 270f) turned - 360f else turned
                     cameraDistance = 14f * density
                 },
-                backSide = back,
+                backSide = back, shape = shape, goal = goalShape,
             )
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(32.dp)) {
                 Value("Vazn", latest(data.measures, Metric.VAZN), "kg", true)
-                Value("Biceps", latest(data.measures, Metric.BICEPS), "sm", true)
+                Value("Biceps", latest(data.measures, Metric.BICEPS), "sm", true, goalOf(Metric.BICEPS))
                 Value("Bo‘y", data.height.toDouble(), "sm", true)
             }
         }
@@ -182,6 +197,10 @@ private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onLevels: () -> Uni
             Text("›", Modifier.padding(start = 8.dp), color = Color(0xFFAEAEB2))
         }
         RoundButton(R.drawable.ic_ruler, "O‘lchovlarni kiritish", Bg, Ink, onMeasure, Modifier.align(Alignment.TopEnd))
+        RoundButton(
+            R.drawable.ic_target, "Maqsadni ko‘rsatish", if (showGoal) Ink else Bg, if (showGoal) Color.White else Ink,
+            onGoal, Modifier.align(Alignment.TopEnd).padding(top = 56.dp),
+        )
         RoundButton(R.drawable.ic_rotate, "Tanani aylantirish", Ink, Color.White, { turns++ }, Modifier.align(Alignment.BottomEnd))
         Text(if (back) "Orqa" else "Oldi", Modifier.align(Alignment.BottomStart).padding(8.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
