@@ -1,0 +1,99 @@
+package uz.vohid.lifegym
+
+import android.content.Context
+import android.util.AtomicFile
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+
+data class SetLog(val date: String, val exercise: String, val weight: Double, val reps: Int)
+data class Measure(val date: String, val weight: Double, val chest: Double, val waist: Double, val biceps: Double, val thigh: Double)
+data class Day(val name: String, val exercises: List<String>)
+
+data class Data(
+    val sets: List<SetLog> = emptyList(),
+    val measures: List<Measure> = emptyList(),
+    val plan: List<Day> = defaultPlan,
+    val restSeconds: Int = 90,
+    val weeklyGoal: Int = 4,
+    val sound: Boolean = true,
+    val vibrate: Boolean = true,
+)
+
+val defaultPlan = listOf(
+    Day("Ko‘krak va tritseps", listOf("Jim (yotib)", "Qiya jim", "Kabel kross", "Fransuz jimi", "Brusya")),
+    Day("Orqa va biceps", listOf("Turnik", "Shtanga tortish", "Blok tortish", "Biceps shtanga", "Molot")),
+    Day("Oyoq", listOf("O‘tirib turish", "Oyoq pressi", "Oyoq bukish", "Oyoq yozish", "Boldir")),
+    Day("Yelka va press", listOf("Armiya jimi", "Yonga ko‘tarish", "Orqa delta", "Shrag", "Press")),
+)
+
+fun Data.toJson(): String = JSONObject()
+    .put("version", 1)
+    .put("sets", JSONArray(sets.map {
+        JSONObject().put("d", it.date).put("e", it.exercise).put("w", it.weight).put("r", it.reps)
+    }))
+    .put("measures", JSONArray(measures.map {
+        JSONObject().put("d", it.date).put("w", it.weight).put("chest", it.chest)
+            .put("waist", it.waist).put("biceps", it.biceps).put("thigh", it.thigh)
+    }))
+    .put("plan", JSONArray(plan.map { JSONObject().put("n", it.name).put("e", JSONArray(it.exercises)) }))
+    .put("rest", restSeconds).put("goal", weeklyGoal).put("sound", sound).put("vibrate", vibrate)
+    .toString()
+
+private fun <T> JSONArray.map(f: (JSONObject) -> T): List<T> = (0 until length()).map { f(getJSONObject(it)) }
+
+/** Noto‘g‘ri fayl bo‘lsa exception tashlaydi. */
+fun parseData(text: String): Data {
+    val o = JSONObject(text)
+    require(o.getInt("version") == 1)
+    return Data(
+        sets = o.getJSONArray("sets").map {
+            SetLog(LocalDate.parse(it.getString("d")).toString(), it.getString("e"), it.getDouble("w"), it.getInt("r"))
+        },
+        measures = o.getJSONArray("measures").map {
+            Measure(LocalDate.parse(it.getString("d")).toString(), it.getDouble("w"), it.getDouble("chest"),
+                it.getDouble("waist"), it.getDouble("biceps"), it.getDouble("thigh"))
+        },
+        plan = o.getJSONArray("plan").map { d ->
+            val e = d.getJSONArray("e")
+            Day(d.getString("n"), (0 until e.length()).map { e.getString(it) })
+        }.also { require(it.isNotEmpty()) },
+        restSeconds = o.getInt("rest"),
+        weeklyGoal = o.getInt("goal"),
+        sound = o.getBoolean("sound"),
+        vibrate = o.getBoolean("vibrate"),
+    )
+}
+
+class Store(context: Context) {
+    private val file = AtomicFile(File(context.filesDir, "data.json"))
+
+    var data by mutableStateOf(load())
+        private set
+
+    private fun load(): Data {
+        if (!file.baseFile.exists()) return Data()
+        return try {
+            parseData(file.readFully().decodeToString())
+        } catch (e: Exception) {
+            // Buzilgan faylni ustidan yozib yubormaslik uchun nusxasini saqlaymiz.
+            file.baseFile.copyTo(File(file.baseFile.path + ".broken"), overwrite = true)
+            Data()
+        }
+    }
+
+    fun update(change: (Data) -> Data) {
+        data = change(data)
+        val out = file.startWrite()
+        try {
+            out.write(data.toJson().toByteArray())
+            file.finishWrite(out)
+        } catch (e: Exception) {
+            file.failWrite(out)
+        }
+    }
+}
