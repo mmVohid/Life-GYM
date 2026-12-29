@@ -22,6 +22,10 @@ data class Data(
     val weeklyGoal: Int = 4,
     val sound: Boolean = true,
     val vibrate: Boolean = true,
+    val height: Int = 0,
+    val age: Int = 0,
+    /** Mashq nomi → [Muscle] nomi (foydalanuvchi tanlagan). */
+    val muscles: Map<String, String> = emptyMap(),
 )
 
 val defaultPlan = listOf(
@@ -42,6 +46,7 @@ fun Data.toJson(): String = JSONObject()
     }))
     .put("plan", JSONArray(plan.map { JSONObject().put("n", it.name).put("e", JSONArray(it.exercises)) }))
     .put("rest", restSeconds).put("goal", weeklyGoal).put("sound", sound).put("vibrate", vibrate)
+    .put("height", height).put("age", age).put("muscles", JSONObject(muscles))
     .toString()
 
 private fun <T> JSONArray.map(f: (JSONObject) -> T): List<T> = (0 until length()).map { f(getJSONObject(it)) }
@@ -66,6 +71,10 @@ fun parseData(text: String): Data {
         weeklyGoal = o.getInt("goal"),
         sound = o.getBoolean("sound"),
         vibrate = o.getBoolean("vibrate"),
+        // Eski nusxalarda bu maydonlar yo‘q.
+        height = o.optInt("height"),
+        age = o.optInt("age"),
+        muscles = o.optJSONObject("muscles")?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } }.orEmpty(),
     )
 }
 

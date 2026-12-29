@@ -60,7 +60,7 @@ private fun Stat(value: String, label: String) = Column {
 }
 
 @Composable
-fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onSettings: () -> Unit, onExercise: (String) -> Unit) {
+fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String) -> Unit) {
     val data = store.data
     val now = LocalDate.now()
     val monday = now.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
@@ -74,7 +74,7 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onSettings: () -> U
         Title("${weekdays[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${months[now.monthValue - 1].lowercase()}", plan.name)
         Segmented(List(data.plan.size) { "${it + 1}-kun" }, day, onDay)
         Group {
-            if (plan.exercises.isEmpty()) Line("Mashq yo‘q", "Qo‘shish ›", onClick = onSettings)
+            if (plan.exercises.isEmpty()) Line("Mashq yo‘q. Profil sozlamalarida qo‘shing.")
             plan.exercises.forEachIndexed { i, name ->
                 if (i > 0) Divider()
                 val n = todaySets.count { it.exercise == name }
@@ -318,19 +318,6 @@ fun ProgressScreen(store: Store) {
 }
 
 @Composable
-fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
-    val weight = store.data.measures.filter { it.weight > 0 }.maxByOrNull { it.date }?.weight
-    Screen {
-        Title("Profil", "Vohid")
-        Group {
-            Line("Tana", (weight?.let { "${num(it)} kg " } ?: "") + "›", onClick = onBody)
-            Divider()
-            Line("Sozlamalar", "›", onClick = onSettings)
-        }
-    }
-}
-
-@Composable
 fun BodyScreen(store: Store, onBack: () -> Unit) {
     val list = store.data.measures.sortedBy { it.date }
     val last = list.lastOrNull()
@@ -341,6 +328,15 @@ fun BodyScreen(store: Store, onBack: () -> Unit) {
     Screen(bottom = { BigButton("Yangi o‘lchov") { adding = true } }) {
         TextLink("‹ Orqaga") { onBack() }
         Title(last?.let { "Oxirgi o‘lchov: ${pretty(it.date)}" } ?: "Hali o‘lchov yo‘q", "Tana")
+        Group {
+            Field("Bo‘y, sm", store.data.height.takeIf { it > 0 }?.toString() ?: "", KeyboardType.Number) { text ->
+                store.update { it.copy(height = text.filter(Char::isDigit).take(3).toIntOrNull() ?: 0) }
+            }
+            Divider()
+            Field("Yosh", store.data.age.takeIf { it > 0 }?.toString() ?: "", KeyboardType.Number) { text ->
+                store.update { it.copy(age = text.filter(Char::isDigit).take(2).toIntOrNull() ?: 0) }
+            }
+        }
         BigNumber("Vazn", weights.lastOrNull()?.let { "${num(it.weight)} kg" } ?: "—", weights.map { it.weight })
         Group {
             listOf<Pair<String, (Measure) -> Double>>("Ko‘krak" to { it.chest }, "Bel" to { it.waist }, "Biceps" to { it.biceps }, "Son" to { it.thigh })
@@ -394,6 +390,7 @@ fun SettingsScreen(store: Store, onBack: () -> Unit) {
     var pending by remember { mutableStateOf<Data?>(null) }
     var editDay by rememberSaveable { mutableIntStateOf(0) }
     var newName by rememberSaveable { mutableStateOf("") }
+    var picking by rememberSaveable { mutableStateOf("") }
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -432,7 +429,11 @@ fun SettingsScreen(store: Store, onBack: () -> Unit) {
         Group {
             data.plan[index].exercises.forEach { name ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, Modifier.weight(1f))
+                    Column(Modifier.weight(1f).tap { picking = name }.padding(vertical = 8.dp)) {
+                        Text(name)
+                        val muscle = musclesOf(name, data.muscles).maxByOrNull { it.value }?.key
+                        Text(muscle?.title ?: "Mushak tanlang ›", color = if (muscle == null) Red else Muted, fontSize = 12.sp)
+                    }
                     TextLink("O‘chirish", Red) { changeDay { it.copy(exercises = it.exercises - name) } }
                 }
                 Divider()
@@ -443,6 +444,7 @@ fun SettingsScreen(store: Store, onBack: () -> Unit) {
                 Line("Qo‘shish", "+", Ink) {
                     val name = newName.trim()
                     if (name !in data.plan[index].exercises) changeDay { it.copy(exercises = it.exercises + name) }
+                    if (musclesOf(name, data.muscles).isEmpty()) picking = name
                     newName = ""
                 }
             }
@@ -451,6 +453,20 @@ fun SettingsScreen(store: Store, onBack: () -> Unit) {
         Caption("Zaxira nusxa")
         BigButton("Eksport qilish") { export.launch("life-${today()}.json") }
         BigButton("Fayldan tiklash", Color.White, Ink) { import.launch(arrayOf("*/*")) }
+    }
+
+    if (picking.isNotEmpty()) Sheet({ picking = "" }) {
+        Text("$picking: qaysi mushak?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Group {
+            Muscle.entries.forEachIndexed { i, muscle ->
+                if (i > 0) Divider()
+                Line(muscle.title, if (data.muscles[picking] == muscle.name) "✓" else "", Ink) {
+                    val name = picking
+                    store.update { it.copy(muscles = it.muscles + (name to muscle.name)) }
+                    picking = ""
+                }
+            }
+        }
     }
 
     pending?.let { backup ->

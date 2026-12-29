@@ -85,7 +85,7 @@ private fun App(store: Store) {
                     "settings" -> SettingsScreen(store) { screen = "" }
                     "body" -> BodyScreen(store) { screen = "" }
                     "workout" -> WorkoutScreen(store, selectedDay, exercise, { exercise = it }) { screen = "" }
-                    tabs[0] -> HomeScreen(store, selectedDay, { day = it }, { screen = "settings" }) {
+                    tabs[0] -> HomeScreen(store, selectedDay, { day = it }) {
                         exercise = it
                         screen = "workout"
                     }
