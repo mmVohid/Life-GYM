@@ -59,12 +59,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val tabs = listOf("Bugun", "Kalendar", "Progress", "Tana")
+private val tabs = listOf("Bugun", "Kalendar", "Progress", "Profil")
 
 @Composable
 private fun App(store: Store) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    // "" = tab ekrani, "settings" yoki "workout"
+    // "" = tab ekrani, "settings", "body" yoki "workout"
     var screen by rememberSaveable { mutableStateOf("") }
     var day by rememberSaveable { mutableIntStateOf(-1) }
     var exercise by rememberSaveable { mutableStateOf("") }
@@ -83,6 +83,7 @@ private fun App(store: Store) {
             holder.SaveableStateProvider(key) {
                 when (key) {
                     "settings" -> SettingsScreen(store) { screen = "" }
+                    "body" -> BodyScreen(store) { screen = "" }
                     "workout" -> WorkoutScreen(store, selectedDay, exercise, { exercise = it }) { screen = "" }
                     tabs[0] -> HomeScreen(store, selectedDay, { day = it }, { screen = "settings" }) {
                         exercise = it
@@ -90,7 +91,7 @@ private fun App(store: Store) {
                     }
                     tabs[1] -> CalendarScreen(store)
                     tabs[2] -> ProgressScreen(store)
-                    else -> BodyScreen(store)
+                    else -> ProfileScreen(store, { screen = "body" }) { screen = "settings" }
                 }
             }
         }
@@ -100,20 +101,29 @@ private fun App(store: Store) {
 
 private val tabIcons = listOf(R.drawable.nav_home, R.drawable.nav_calendar, R.drawable.nav_progress, R.drawable.nav_body)
 
-/** Qora kapsula: faqat tanlangan bo‘limning nomi ko‘rinadi. */
+/** Qora kapsulalar: chapda uch bo‘lim, o‘ngda Profil. Faqat tanlanganining nomi ko‘rinadi. */
 @Composable
-private fun ColumnScope.NavBar(current: Int, onSelect: (Int) -> Unit) = Row(
-    Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 8.dp)
-        .clip(CircleShape).background(Ink).padding(8.dp),
+private fun NavBar(current: Int, onSelect: (Int) -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+    horizontalArrangement = Arrangement.SpaceBetween,
+) {
+    Capsule(0 until tabs.lastIndex, current, onSelect)
+    Capsule(tabs.lastIndex..tabs.lastIndex, current, onSelect)
+}
+
+@Composable
+private fun Capsule(items: IntRange, current: Int, onSelect: (Int) -> Unit) = Row(
+    Modifier.clip(CircleShape).background(Ink).padding(6.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
 ) {
-    tabs.forEachIndexed { i, name ->
+    items.forEach { i ->
+        val name = tabs[i]
         val active = i == current
         Row(
-            Modifier.semantics { contentDescription = name; this.selected = active }
-                .tap { onSelect(i) }.height(52.dp).widthIn(min = 52.dp).clip(CircleShape)
+            Modifier.semantics { contentDescription = name; selected = active }
+                .tap { onSelect(i) }.height(52.dp).widthIn(min = 48.dp).clip(CircleShape)
                 .background(if (active) Color.White else Color.Transparent)
-                .animateContentSize(tween(220)).padding(horizontal = if (active) 18.dp else 0.dp),
+                .animateContentSize(tween(220)).padding(horizontal = if (active) 14.dp else 0.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {

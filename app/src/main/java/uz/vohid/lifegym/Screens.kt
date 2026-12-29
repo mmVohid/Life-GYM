@@ -71,12 +71,7 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onSettings: () -> U
     val next = plan.exercises.firstOrNull { name -> todaySets.none { it.exercise == name } } ?: plan.exercises.firstOrNull()
 
     Screen(bottom = { if (next != null) BigButton(if (todaySets.isEmpty()) "Boshlash" else "Davom etish") { onExercise(next) } }) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.weight(1f)) {
-                Title("${weekdays[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${months[now.monthValue - 1].lowercase()}", plan.name)
-            }
-            TextLink("•••") { onSettings() }
-        }
+        Title("${weekdays[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${months[now.monthValue - 1].lowercase()}", plan.name)
         Segmented(List(data.plan.size) { "${it + 1}-kun" }, day, onDay)
         Group {
             if (plan.exercises.isEmpty()) Line("Mashq yo‘q", "Qo‘shish ›", onClick = onSettings)
@@ -323,7 +318,20 @@ fun ProgressScreen(store: Store) {
 }
 
 @Composable
-fun BodyScreen(store: Store) {
+fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
+    val weight = store.data.measures.filter { it.weight > 0 }.maxByOrNull { it.date }?.weight
+    Screen {
+        Title("Profil", "Vohid")
+        Group {
+            Line("Tana", (weight?.let { "${num(it)} kg " } ?: "") + "›", onClick = onBody)
+            Divider()
+            Line("Sozlamalar", "›", onClick = onSettings)
+        }
+    }
+}
+
+@Composable
+fun BodyScreen(store: Store, onBack: () -> Unit) {
     val list = store.data.measures.sortedBy { it.date }
     val last = list.lastOrNull()
     val before = list.getOrNull(list.size - 2)
@@ -331,6 +339,7 @@ fun BodyScreen(store: Store) {
     val weights = list.filter { it.weight > 0 }
 
     Screen(bottom = { BigButton("Yangi o‘lchov") { adding = true } }) {
+        TextLink("‹ Orqaga") { onBack() }
         Title(last?.let { "Oxirgi o‘lchov: ${pretty(it.date)}" } ?: "Hali o‘lchov yo‘q", "Tana")
         BigNumber("Vazn", weights.lastOrNull()?.let { "${num(it.weight)} kg" } ?: "—", weights.map { it.weight })
         Group {
