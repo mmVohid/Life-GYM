@@ -42,7 +42,7 @@ import java.time.temporal.TemporalAdjusters
 private val months = listOf("Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr")
 private val weekdays = listOf("Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba")
 
-private fun pretty(date: String): String = LocalDate.parse(date).let { "${it.dayOfMonth}-${months[it.monthValue - 1].lowercase()} ${it.year}" }
+fun pretty(date: String): String = LocalDate.parse(date).let { "${it.dayOfMonth}-${months[it.monthValue - 1].lowercase()} ${it.year}" }
 private fun today() = LocalDate.now().toString()
 
 /** Bugun boshlangan kun, bo‘lmasa oxirgi mashqdan keyingisi. */
@@ -115,7 +115,7 @@ private fun Stepper(label: String, value: String, minus: () -> Unit, plus: () ->
     }
 }
 
-private fun String.toNumber() = replace(',', '.').toDoubleOrNull()
+fun String.toNumber() = replace(',', '.').toDoubleOrNull()
 
 @Composable
 fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String) -> Unit, onDone: () -> Unit) {
@@ -312,63 +312,6 @@ fun ProgressScreen(store: Store) {
             names.forEachIndexed { i, n ->
                 if (i > 0) Divider()
                 Line(n, if (n == name) "✓" else "", Ink) { chosen = n; menu = false }
-            }
-        }
-    }
-}
-
-@Composable
-fun BodyScreen(store: Store, onBack: () -> Unit) {
-    val list = store.data.measures.sortedBy { it.date }
-    val last = list.lastOrNull()
-    val before = list.getOrNull(list.size - 2)
-    var adding by rememberSaveable { mutableStateOf(false) }
-    val weights = list.filter { it.weight > 0 }
-
-    Screen(bottom = { BigButton("Yangi o‘lchov") { adding = true } }) {
-        TextLink("‹ Orqaga") { onBack() }
-        Title(last?.let { "Oxirgi o‘lchov: ${pretty(it.date)}" } ?: "Hali o‘lchov yo‘q", "Tana")
-        Group {
-            Field("Bo‘y, sm", store.data.height.takeIf { it > 0 }?.toString() ?: "", KeyboardType.Number) { text ->
-                store.update { it.copy(height = text.filter(Char::isDigit).take(3).toIntOrNull() ?: 0) }
-            }
-            Divider()
-            Field("Yosh", store.data.age.takeIf { it > 0 }?.toString() ?: "", KeyboardType.Number) { text ->
-                store.update { it.copy(age = text.filter(Char::isDigit).take(2).toIntOrNull() ?: 0) }
-            }
-        }
-        BigNumber("Vazn", weights.lastOrNull()?.let { "${num(it.weight)} kg" } ?: "—", weights.map { it.weight })
-        Group {
-            listOf<Pair<String, (Measure) -> Double>>("Ko‘krak" to { it.chest }, "Bel" to { it.waist }, "Biceps" to { it.biceps }, "Son" to { it.thigh })
-                .forEachIndexed { i, (label, get) ->
-                    if (i > 0) Divider()
-                    val v = last?.let(get) ?: 0.0
-                    val old = before?.let(get) ?: 0.0
-                    val diff = if (v > 0 && old > 0) Math.round((v - old) * 10) / 10.0 else 0.0
-                    val extra = if (diff == 0.0) "" else "  (${if (diff > 0) "+" else ""}${num(diff)})"
-                    Line(label, if (v > 0) "${num(v)} sm$extra" else "—")
-                }
-        }
-    }
-
-    if (adding) {
-        val labels = listOf("Vazn, kg", "Ko‘krak, sm", "Bel, sm", "Biceps, sm", "Son, sm")
-        val old = listOf(last?.weight, last?.chest, last?.waist, last?.biceps, last?.thigh)
-        val values = remember { old.map { mutableStateOf(it?.takeIf { v -> v > 0 }?.let(::num) ?: "") } }
-        Sheet({ adding = false }) {
-            Text("Bugungi o‘lchov", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Group {
-                labels.forEachIndexed { i, label ->
-                    if (i > 0) Divider()
-                    Field(label, values[i].value, KeyboardType.Decimal) { values[i].value = it.take(6) }
-                }
-            }
-            BigButton("Saqlash") {
-                val v = values.map { it.value.toNumber()?.coerceAtLeast(0.0) ?: 0.0 }
-                if (v.any { it > 0 }) store.update { d ->
-                    d.copy(measures = d.measures.filter { it.date != today() } + Measure(today(), v[0], v[1], v[2], v[3], v[4]))
-                }
-                adding = false
             }
         }
     }

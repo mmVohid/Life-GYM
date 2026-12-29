@@ -1,0 +1,163 @@
+package uz.vohid.lifegym
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import kotlin.math.abs
+
+private fun signed(diff: Double): String {
+    val v = Math.round(diff * 10) / 10.0
+    return if (v == 0.0) "0" else (if (v > 0) "+" else "−") + num(abs(v))
+}
+
+/** O‘lchovlar oynasi: faqat foydalanuvchi o‘zgartirgan maydonlar yoziladi. */
+@Composable
+fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
+    val data = store.data
+    val initial = remember {
+        Metric.entries.associateWith { metric -> latest(data.measures, metric)?.let(::num) ?: "" }
+    }
+    var values by remember { mutableStateOf(initial) }
+    var touched by remember { mutableStateOf(emptySet<Metric>()) }
+    var height by remember { mutableStateOf(data.height.takeIf { it > 0 }?.toString() ?: "") }
+    var age by remember { mutableStateOf(data.age.takeIf { it > 0 }?.toString() ?: "") }
+
+    @Composable
+    fun field(metric: Metric, label: String) =
+        Field(label, values.getValue(metric), KeyboardType.Decimal, "kiriting") {
+            values = values + (metric to it.take(6))
+            touched = touched + metric
+        }
+
+    Sheet(onDismiss) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("O‘lchovlar", Modifier.weight(1f), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            TextLink("Tarix ›") { onHistory() }
+        }
+        Caption("Asosiy")
+        Group {
+            field(Metric.VAZN, "Vazn, kg")
+            Divider()
+            Field("Bo‘y, sm", height, KeyboardType.Number, "kiriting") { height = it.filter(Char::isDigit).take(3) }
+            Divider()
+            Field("Yosh", age, KeyboardType.Number, "kiriting") { age = it.filter(Char::isDigit).take(2) }
+        }
+        Caption("Aylana o‘lchamlari, sm")
+        Group {
+            Metric.entries.drop(1).forEachIndexed { i, metric ->
+                if (i > 0) Divider()
+                field(metric, metric.title)
+            }
+        }
+        BigButton("Saqlash") {
+            val changed = touched.mapNotNull { metric ->
+                values.getValue(metric).toNumber()?.takeIf { it > 0 }?.let { metric to it }
+            }.toMap()
+            store.update {
+                it.copy(
+                    measures = record(it.measures, LocalDate.now().toString(), changed),
+                    height = height.toIntOrNull() ?: 0,
+                    age = age.toIntOrNull() ?: 0,
+                )
+            }
+            onDismiss()
+        }
+    }
+}
+
+@Composable
+private fun SheetTitle(title: String, sub: String) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    Text(sub, color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+}
+
+@Composable
+fun HistoryScreen(store: Store, onBack: () -> Unit) {
+    var metricIndex by rememberSaveable { mutableIntStateOf(0) }
+    var period by rememberSaveable { mutableIntStateOf(1) }
+    var date by rememberSaveable { mutableStateOf("") }
+    // 0 – menyu, 1 – tahrirlash, 2 – o‘chirish
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    var text by rememberSaveable { mutableStateOf("") }
+
+    val metric = Metric.entries[metricIndex]
+    val all = history(store.data.measures, metric)
+    val from = LocalDate.now().minusMonths(listOf(1L, 3L, 12L)[period]).toString()
+    val shown = all.filter { it.first >= from }
+
+    Screen {
+        TextLink("‹ Orqaga") { onBack() }
+        Title("O‘lchovlar", "Tarix")
+        Segmented(Metric.entries.map { it.title }, metricIndex) { metricIndex = it }
+        Segmented(listOf("1 oy", "3 oy", "1 yil"), period) { period = it }
+        Group {
+            Column(Modifier.padding(top = 16.dp, bottom = 4.dp)) {
+                Text("Hozirgi qiymat", color = Muted, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(all.lastOrNull()?.let { "${num(it.second)} ${metric.unit}" } ?: "—", Modifier.weight(1f),
+                        fontSize = 44.sp, fontWeight = FontWeight.ExtraLight)
+                    if (shown.size > 1) {
+                        Text("${listOf("1 oyda", "3 oyda", "1 yilda")[period]} ${signed(shown.last().second - shown.first().second)} ${metric.unit}",
+                            Modifier.padding(bottom = 10.dp), color = Muted, fontSize = 13.sp)
+                    }
+                }
+                Chart(shown.map { it.second })
+            }
+        }
+        Caption("Yozuvlar")
+        Group {
+            if (shown.isEmpty()) Line("Bu davrda yozuv yo‘q")
+            shown.indices.reversed().forEach { i ->
+                val (day, value) = shown[i]
+                if (i < shown.lastIndex) Divider()
+                Row(
+                    Modifier.fillMaxWidth().tap { date = day; mode = 0 }.heightIn(min = 56.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(pretty(day), Modifier.weight(1f))
+                    Text(if (i > 0) signed(value - shown[i - 1].second) else "", color = Muted, fontSize = 13.sp)
+                    Text("${num(value)} ${metric.unit}", Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
+                    Text("⋯", Modifier.padding(start = 12.dp), color = Muted, fontSize = 20.sp)
+                }
+            }
+        }
+    }
+
+    val value = all.firstOrNull { it.first == date }?.second
+    if (value != null) {
+        fun save(v: Double) {
+            store.update { it.copy(measures = record(it.measures, date, mapOf(metric to v))) }
+            date = ""
+        }
+        Sheet({ date = "" }) {
+            when (mode) {
+                0 -> {
+                    SheetTitle(pretty(date), "${metric.title} · ${num(value)} ${metric.unit}")
+                    BigButton("Tahrirlash", Color.White, Ink) { text = num(value); mode = 1 }
+                    BigButton("O‘chirish", Color.White, Red) { mode = 2 }
+                    BigButton("Bekor qilish", Sep, Ink) { date = "" }
+                }
+                1 -> {
+                    SheetTitle("Tahrirlash", pretty(date))
+                    Group { Field("${metric.title}, ${metric.unit}", text, KeyboardType.Decimal) { text = it.take(6) } }
+                    BigButton("Saqlash") { text.toNumber()?.takeIf { it > 0 }?.let(::save) }
+                }
+                else -> {
+                    SheetTitle("O‘chirilsinmi?", "${pretty(date)}: ${metric.title.lowercase()} yozuvi o‘chadi")
+                    BigButton("O‘chirish", Red) { save(0.0) }
+                    BigButton("Bekor qilish", Color.White, Ink) { date = "" }
+                }
+            }
+        }
+    }
+}

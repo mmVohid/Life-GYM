@@ -83,7 +83,7 @@ private fun App(store: Store) {
             holder.SaveableStateProvider(key) {
                 when (key) {
                     "settings" -> SettingsScreen(store) { screen = "" }
-                    "body" -> BodyScreen(store) { screen = "" }
+                    "body" -> HistoryScreen(store) { screen = "" }
                     "workout" -> WorkoutScreen(store, selectedDay, exercise, { exercise = it }) { screen = "" }
                     tabs[0] -> HomeScreen(store, selectedDay, { day = it }) {
                         exercise = it

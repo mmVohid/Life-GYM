@@ -2,14 +2,24 @@ package uz.vohid.lifegym
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import kotlin.math.abs
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,63 +59,20 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
     val today = LocalDate.now()
     val muscles = remember(data.sets, data.muscles, today) { progress(data.sets, data.muscles, today) }
     val levels = muscles.mapValues { it.value.level }
-    val measures = data.measures.sortedBy { it.date }
-    val last = measures.lastOrNull()
-    val weight = measures.lastOrNull { it.weight > 0 }?.weight
-    val pager = rememberPagerState { 2 }
+    val weight = latest(data.measures, Metric.VAZN)
+    var measuring by rememberSaveable { mutableStateOf(false) }
 
     Screen {
         Row(verticalAlignment = Alignment.Top) {
             Box(Modifier.weight(1f)) { Title("Profil", "Vohid") }
-            Box(
-                Modifier.semantics { contentDescription = "Sozlamalar" }.tap(onSettings)
-                    .size(48.dp).clip(CircleShape).background(Color.White),
-                contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(R.drawable.ic_settings), contentDescription = null, tint = Ink) }
+            RoundButton(R.drawable.ic_settings, "Sozlamalar", Color.White, Ink, onSettings)
         }
-
-        HorizontalPager(pager, pageSpacing = 16.dp) { page ->
-            Column(
-                Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(24.dp)).background(Color.White).padding(16.dp),
-            ) {
-                if (page == 0) {
-                    Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                            Value("Ko‘krak", last?.chest, "sm")
-                            Value("Bel", last?.waist, "sm")
-                            Value("Son", last?.thigh, "sm")
-                        }
-                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            BodyFigure(levels, Modifier.fillMaxSize())
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                            Value("Vazn", weight, "kg", true)
-                            Value("Biceps", last?.biceps, "sm", true)
-                            Value("Bo‘y", data.height.toDouble(), "sm", true)
-                        }
-                    }
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextLink("O‘lchovlarni kiritish ›", Ink) { onBody() } }
-                } else {
-                    Text("Mushak xaritasi")
-                    Text("mashq qilgan sari to‘ladi", color = Muted, fontSize = 12.sp)
-                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BodyFigure(levels, Modifier.weight(1f))
-                        BodyFigure(levels, Modifier.weight(1f), backSide = true)
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-            repeat(2) { i ->
-                Box(Modifier.height(6.dp).width(if (pager.currentPage == i) 18.dp else 6.dp).clip(CircleShape)
-                    .background(if (pager.currentPage == i) Ink else Color(0xFFD1D1D6)))
-            }
-        }
+        BodyCard(store, levels) { measuring = true }
 
         val mass = muscleMass(weight ?: 0.0, data.height, data.age)
         Group {
-            if (mass == null) Line("Taxminiy mushak", "Vazn, bo‘y, yosh ›", onClick = onBody)
-            else Line("Taxminiy mushak", "≈ ${mass.roundToInt()} kg", Ink, onBody)
+            if (mass == null) Line("Taxminiy mushak", "Vazn, bo‘y, yosh ›", onClick = { measuring = true })
+            else Line("Taxminiy mushak", "≈ ${mass.roundToInt()} kg", Ink) { measuring = true }
         }
 
         Caption("Mushak darajalari")
@@ -149,5 +116,59 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
                 color = Color(0xFFAEAEB2), fontSize = 13.sp, textAlign = TextAlign.Start,
             )
         }
+    }
+
+    if (measuring) MeasureSheet(store, { measuring = false }) { measuring = false; onBody() }
+}
+
+@Composable
+private fun RoundButton(icon: Int, label: String, color: Color, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
+    modifier.semantics { contentDescription = label }.tap(onClick).size(48.dp).clip(CircleShape).background(color),
+    contentAlignment = Alignment.Center,
+) { Icon(painterResource(icon), contentDescription = null, tint = tint) }
+
+/** Tana chizmasi: tugma yoki gorizontal surish bilan aylanadi. */
+@Composable
+private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onMeasure: () -> Unit) {
+    val data = store.data
+    var turns by rememberSaveable { mutableIntStateOf(0) }
+    val angle by animateFloatAsState(turns * 180f, tween(500), label = "turn")
+    val turned = ((angle % 360f) + 360f) % 360f
+    val back = turned > 90f && turned < 270f
+    var dragged by remember { mutableFloatStateOf(0f) }
+
+    Box(
+        Modifier.fillMaxWidth().height(420.dp).clip(RoundedCornerShape(24.dp)).background(Color.White)
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = { if (abs(dragged) > 40.dp.toPx()) turns += if (dragged > 0) 1 else -1 },
+                ) { _, amount -> dragged += amount }
+            }
+            .padding(12.dp),
+    ) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+                Value("Ko‘krak", latest(data.measures, Metric.KOKRAK), "sm")
+                Value("Bel", latest(data.measures, Metric.BEL), "sm")
+                Value("Son", latest(data.measures, Metric.SON), "sm")
+            }
+            BodyFigure(
+                levels,
+                Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp).graphicsLayer {
+                    rotationY = if (back) turned - 180f else if (turned >= 270f) turned - 360f else turned
+                    cameraDistance = 14f * density
+                },
+                backSide = back,
+            )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(32.dp)) {
+                Value("Vazn", latest(data.measures, Metric.VAZN), "kg", true)
+                Value("Biceps", latest(data.measures, Metric.BICEPS), "sm", true)
+                Value("Bo‘y", data.height.toDouble(), "sm", true)
+            }
+        }
+        RoundButton(R.drawable.ic_ruler, "O‘lchovlarni kiritish", Bg, Ink, onMeasure, Modifier.align(Alignment.TopEnd))
+        RoundButton(R.drawable.ic_rotate, "Tanani aylantirish", Ink, Color.White, { turns++ }, Modifier.align(Alignment.BottomEnd))
+        Text(if (back) "Orqa" else "Oldi", Modifier.align(Alignment.BottomStart).padding(8.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }

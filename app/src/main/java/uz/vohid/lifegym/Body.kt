@@ -1,7 +1,6 @@
 package uz.vohid.lifegym
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -11,6 +10,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.contentDescription
@@ -100,10 +100,10 @@ private val Idle = Color(0xFFCBCBD1)
 /** [levels] bo‘yicha mushaklar to‘qlashadi va biroz qalinlashadi. */
 @Composable
 fun BodyFigure(levels: Map<Muscle, Int>, modifier: Modifier, backSide: Boolean = false) = Canvas(
-    modifier.aspectRatio(200f / 440f).semantics { contentDescription = if (backSide) "Tana, orqa tomoni" else "Tana, old tomoni" },
+    modifier.semantics { contentDescription = if (backSide) "Tana, orqa tomoni" else "Tana, old tomoni" },
 ) {
-    val factor = size.width / 200f
-    scale(factor, factor, pivot = Offset.Zero) {
+    val factor = minOf(size.width / 200f, size.height / 440f)
+    translate((size.width - 200f * factor) / 2f, (size.height - 440f * factor) / 2f) { scale(factor, factor, pivot = Offset.Zero) {
         drawOval(Skin, Offset(82f, 10f), Size(36f, 46f))
         for (mirror in listOf(1f, -1f)) {
             scale(mirror, 1f, pivot = Offset(100f, 0f)) {
@@ -118,5 +118,5 @@ fun BodyFigure(levels: Map<Muscle, Int>, modifier: Modifier, backSide: Boolean =
                 }
             }
         }
-    }
+    } }
 }

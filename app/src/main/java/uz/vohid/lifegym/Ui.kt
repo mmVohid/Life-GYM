@@ -54,7 +54,7 @@ val Inter = FontFamily(
     Font(R.font.inter_bold, FontWeight.Bold),
 )
 
-fun num(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+fun num(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString().replace('.', ',')
 
 /** Ripple o‘rniga iOS kabi xiralashish. */
 @Composable
@@ -123,7 +123,7 @@ fun Segmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit) =
                     .background(if (i == selected) Color.White else Color.Transparent),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(name, color = if (i == selected) Ink else Muted, fontSize = 13.sp,
+                Text(name, color = if (i == selected) Ink else Muted, fontSize = 13.sp, maxLines = 1,
                     fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
@@ -143,7 +143,10 @@ fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
 
 /** Yorliq chapda, qiymat o‘ngda. */
 @Composable
-fun Field(label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) = Row(
+fun Field(
+    label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, hint: String = "",
+    onChange: (String) -> Unit,
+) = Row(
     Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(label, Modifier.padding(end = 16.dp))
@@ -151,6 +154,12 @@ fun Field(label: String, value: String, keyboard: KeyboardType = KeyboardType.Te
         value, onChange, Modifier.weight(1f).padding(vertical = 16.dp), singleLine = true,
         textStyle = LocalTextStyle.current.copy(color = Ink, textAlign = TextAlign.End),
         keyboardOptions = KeyboardOptions(keyboardType = keyboard), cursorBrush = SolidColor(Ink),
+        decorationBox = { input ->
+            Box(contentAlignment = Alignment.CenterEnd) {
+                if (value.isEmpty()) Text(hint, color = Muted.copy(alpha = .7f))
+                input()
+            }
+        },
     )
 }
 
