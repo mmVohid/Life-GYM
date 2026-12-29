@@ -37,7 +37,10 @@ fun MeasureSheet(store: Store, startWithGoal: Boolean, onDismiss: () -> Unit, on
 
     @Composable
     fun field(metric: Metric, label: String) =
-        Field(label, values.getValue(metric), KeyboardType.Decimal, "kiriting") {
+        Field(
+            label, values.getValue(metric), KeyboardType.Decimal, "kiriting",
+            note = if (metric in touched && metric.isWrong(values.getValue(metric))) metric.hint else "", error = true,
+        ) {
             values = values + (metric to it.take(6))
             touched = touched + metric
         }
@@ -53,7 +56,11 @@ fun MeasureSheet(store: Store, startWithGoal: Boolean, onDismiss: () -> Unit, on
         Group {
             field(Metric.VAZN, "Vazn, kg")
             Divider()
-            Field("Bo‘y, sm", height, KeyboardType.Number, "kiriting") { height = it.filter(Char::isDigit).take(3) }
+            val wrongHeight = height.isNotBlank() && height.toIntOrNull()?.let { it in heightRange } != true
+            Field(
+                "Bo‘y, sm", height, KeyboardType.Number, "kiriting",
+                note = if (wrongHeight) "${heightRange.first}–${heightRange.last} oralig‘ida" else "", error = true,
+            ) { height = it.filter(Char::isDigit).take(3) }
         }
         Caption("Aylana o‘lchamlari, sm")
         Group {
@@ -69,20 +76,30 @@ fun MeasureSheet(store: Store, startWithGoal: Boolean, onDismiss: () -> Unit, on
                     if (i > 0) Divider()
                     val now = values.getValue(metric).toNumber()?.takeIf { it > 0 }
                     val goal = goals.getValue(metric).toNumber()?.takeIf { it > 0 }
+                    val wrong = metric.isWrong(goals.getValue(metric))
                     val note = when {
+                        wrong -> metric.hint
                         now == null -> ""
                         goal == null -> "Hozir ${num(now)}"
                         goal == now -> "Hozir ${num(now)} · maqsadda"
                         else -> "Hozir ${num(now)} · yana ${signed(goal - now)}"
                     }
-                    Field(metric.title, goals.getValue(metric), KeyboardType.Decimal, "kiriting", note) {
+                    Field(metric.title, goals.getValue(metric), KeyboardType.Decimal, "kiriting", note, wrong) {
                         goals = goals + (metric to it.take(6))
                     }
                 }
             }
             Text("Bo‘sh qolgan o‘lcham hozirgidek chiziladi.", Modifier.padding(horizontal = 20.dp), color = Muted, fontSize = 13.sp)
         }
-        BigButton("Saqlash") {
+        val wrongHeight = height.isNotBlank() && height.toIntOrNull()?.let { it in heightRange } != true
+        val problem = when {
+            wrongHeight || touched.any { it.isWrong(values.getValue(it)) } -> "Hozirgi bo‘limida noto‘g‘ri qiymat bor"
+            goals.any { (metric, text) -> metric.isWrong(text) } -> "Maqsad bo‘limida noto‘g‘ri qiymat bor"
+            else -> null
+        }
+        if (problem != null) Text(problem, Modifier.padding(horizontal = 20.dp), color = Red, fontSize = 13.sp)
+        BigButton("Saqlash", if (problem == null) Ink else Sep, if (problem == null) Color.White else Muted) {
+            if (problem != null) return@BigButton
             val changed = touched.mapNotNull { metric ->
                 values.getValue(metric).toNumber()?.takeIf { it > 0 }?.let { metric to it }
             }.toMap()
@@ -174,8 +191,13 @@ fun HistoryScreen(store: Store, onBack: () -> Unit) {
                 }
                 1 -> {
                     SheetTitle("Tahrirlash", pretty(date))
-                    Group { Field("${metric.title}, ${metric.unit}", text, KeyboardType.Decimal) { text = it.take(6) } }
-                    BigButton("Saqlash") { text.toNumber()?.takeIf { it > 0 }?.let(::save) }
+                    Group {
+                        Field(
+                            "${metric.title}, ${metric.unit}", text, KeyboardType.Decimal,
+                            note = if (metric.isWrong(text)) metric.hint else "", error = true,
+                        ) { text = it.take(6) }
+                    }
+                    BigButton("Saqlash") { text.toNumber()?.takeIf { metric.accepts(it) }?.let(::save) }
                 }
                 else -> {
                     SheetTitle("O‘chirilsinmi?", "${pretty(date)}: ${metric.title.lowercase()} yozuvi o‘chadi")

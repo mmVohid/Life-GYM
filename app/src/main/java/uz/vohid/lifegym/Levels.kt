@@ -45,8 +45,11 @@ private val builtIn: Map<String, Map<Muscle, Double>> = mapOf(
 
 /** Foydalanuvchi tanlovi ([custom]) ustun. Noma’lum mashq hech qaysi mushakka yozilmaydi. */
 fun musclesOf(exercise: String, custom: Map<String, String>): Map<Muscle, Double> {
-    val chosen = Muscle.entries.firstOrNull { it.name == custom[exercise] }
-    return if (chosen != null) mapOf(chosen to 1.0) else builtIn[exercise].orEmpty()
+    val value = custom[exercise]
+    val chosen = Muscle.entries.firstOrNull { it.name == value }
+    // "=Eski nom" – nomi o‘zgartirilgan tayyor mashq.
+    val source = if (value?.startsWith("=") == true) value.drop(1) else exercise
+    return if (chosen != null) mapOf(chosen to 1.0) else builtIn[source].orEmpty()
 }
 
 /** [next] – keyingi darajagacha set; [dropsIn] – pasayishga necha kun qoldi (faqat oz qolganda). */

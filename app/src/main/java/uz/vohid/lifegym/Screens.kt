@@ -5,9 +5,6 @@ import android.media.ToneGenerator
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -43,7 +40,7 @@ private val months = listOf("Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", 
 private val weekdays = listOf("Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba")
 
 fun pretty(date: String): String = LocalDate.parse(date).let { "${it.dayOfMonth}-${months[it.monthValue - 1].lowercase()} ${it.year}" }
-private fun today() = LocalDate.now().toString()
+fun today() = LocalDate.now().toString()
 
 /** Bugun boshlangan kun, bo‘lmasa oxirgi mashqdan keyingisi. */
 fun suggestedDay(data: Data): Int {
@@ -52,6 +49,8 @@ fun suggestedDay(data: Data): Int {
     if (index < 0) return 0
     return if (last.date == today()) index else (index + 1) % data.plan.size
 }
+
+fun dayLabels(count: Int) = List(count) { if (count > 4) "${it + 1}" else "${it + 1}-kun" }
 
 @Composable
 private fun Stat(value: String, label: String) = Column {
@@ -72,7 +71,7 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
 
     Screen(bottom = { if (next != null) BigButton(if (todaySets.isEmpty()) "Boshlash" else "Davom etish") { onExercise(next) } }) {
         Title("${weekdays[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${months[now.monthValue - 1].lowercase()}", plan.name)
-        Segmented(List(data.plan.size) { "${it + 1}-kun" }, day, onDay)
+        Segmented(dayLabels(data.plan.size), day, onDay)
         Group {
             if (plan.exercises.isEmpty()) Line("Mashq yo‘q. Profil sozlamalarida qo‘shing.")
             plan.exercises.forEachIndexed { i, name ->
@@ -313,111 +312,6 @@ fun ProgressScreen(store: Store) {
                 if (i > 0) Divider()
                 Line(n, if (n == name) "✓" else "", Ink) { chosen = n; menu = false }
             }
-        }
-    }
-}
-
-@Composable
-private fun NumberRow(label: String, value: String, minus: () -> Unit, plus: () -> Unit) =
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        TextLink("−", Ink, 22) { minus() }
-        Text(value, Modifier.widthIn(min = 56.dp), textAlign = TextAlign.Center, color = Muted)
-        TextLink("+", Ink, 22) { plus() }
-    }
-
-@Composable
-fun SettingsScreen(store: Store, onBack: () -> Unit) {
-    val data = store.data
-    val context = LocalContext.current
-    var pending by remember { mutableStateOf<Data?>(null) }
-    var editDay by rememberSaveable { mutableIntStateOf(0) }
-    var newName by rememberSaveable { mutableStateOf("") }
-    var picking by rememberSaveable { mutableStateOf("") }
-    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) runCatching {
-            context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(store.data.toJson().toByteArray()) }
-        }.onSuccess { toast("Nusxa saqlandi") }.onFailure { toast("Saqlab bo‘lmadi") }
-    }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            parseData(context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
-        }.onSuccess { pending = it }.onFailure { toast("Bu Life nusxasi emas") }
-    }
-
-    val index = editDay.coerceIn(data.plan.indices)
-    fun changeDay(change: (Day) -> Day) = store.update { d -> d.copy(plan = d.plan.mapIndexed { i, x -> if (i == index) change(x) else x }) }
-
-    Screen {
-        TextLink("‹ Orqaga") { onBack() }
-        Title("Ma’lumotlar telefonda saqlanadi", "Sozlamalar")
-        Group {
-            NumberRow("Dam olish", "${data.restSeconds} s",
-                { store.update { it.copy(restSeconds = (it.restSeconds - 15).coerceAtLeast(15)) } },
-                { store.update { it.copy(restSeconds = (it.restSeconds + 15).coerceAtMost(600)) } })
-            Divider()
-            NumberRow("Haftalik maqsad", "${data.weeklyGoal} kun",
-                { store.update { it.copy(weeklyGoal = (it.weeklyGoal - 1).coerceAtLeast(1)) } },
-                { store.update { it.copy(weeklyGoal = (it.weeklyGoal + 1).coerceAtMost(7)) } })
-            Divider()
-            Toggle("Taymer tovushi", data.sound) { on -> store.update { it.copy(sound = on) } }
-            Divider()
-            Toggle("Tebranish", data.vibrate) { on -> store.update { it.copy(vibrate = on) } }
-        }
-
-        Caption("Mashg‘ulot rejasi · ${data.plan[index].name}")
-        Segmented(List(data.plan.size) { "${it + 1}-kun" }, index) { editDay = it }
-        Group {
-            data.plan[index].exercises.forEach { name ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).tap { picking = name }.padding(vertical = 8.dp)) {
-                        Text(name)
-                        val muscle = musclesOf(name, data.muscles).maxByOrNull { it.value }?.key
-                        Text(muscle?.title ?: "Mushak tanlang ›", color = if (muscle == null) Red else Muted, fontSize = 12.sp)
-                    }
-                    TextLink("O‘chirish", Red) { changeDay { it.copy(exercises = it.exercises - name) } }
-                }
-                Divider()
-            }
-            Field("Yangi mashq", newName) { newName = it.take(40) }
-            if (newName.isNotBlank()) {
-                Divider()
-                Line("Qo‘shish", "+", Ink) {
-                    val name = newName.trim()
-                    if (name !in data.plan[index].exercises) changeDay { it.copy(exercises = it.exercises + name) }
-                    if (musclesOf(name, data.muscles).isEmpty()) picking = name
-                    newName = ""
-                }
-            }
-        }
-
-        Caption("Zaxira nusxa")
-        BigButton("Eksport qilish") { export.launch("life-${today()}.json") }
-        BigButton("Fayldan tiklash", Color.White, Ink) { import.launch(arrayOf("*/*")) }
-    }
-
-    if (picking.isNotEmpty()) Sheet({ picking = "" }) {
-        Text("$picking: qaysi mushak?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Group {
-            Muscle.entries.forEachIndexed { i, muscle ->
-                if (i > 0) Divider()
-                Line(muscle.title, if (data.muscles[picking] == muscle.name) "✓" else "", Ink) {
-                    val name = picking
-                    store.update { it.copy(muscles = it.muscles + (name to muscle.name)) }
-                    picking = ""
-                }
-            }
-        }
-    }
-
-    pending?.let { backup ->
-        Sheet({ pending = null }) {
-            Text("Tiklansinmi?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("Hozirgi ma’lumotlar o‘rniga nusxadagi ${backup.sets.size} ta set va ${backup.measures.size} ta o‘lchov yoziladi.", color = Muted)
-            BigButton("Tiklash") { store.update { backup }; pending = null; toast("Tiklandi") }
-            BigButton("Bekor qilish", Color.White, Ink) { pending = null }
         }
     }
 }

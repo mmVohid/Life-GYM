@@ -113,7 +113,7 @@ fun BodyFigure(
 ) {
     val body = remember(shape, backSide) { figure(shape, backSide) }
     // Z olib tashlanadi: aks holda o‘rtada ham chiziq chiqadi.
-    val outline = remember(goal) { goal?.let { path(warp(SILHOUETTE, it).removeSuffix("Z")) } }
+    val outline = remember(goal) { goal?.let { path("M" + warp(SILHOUETTE, it).substringAfter("L").removeSuffix("Z")) } }
     Canvas(modifier.semantics { contentDescription = if (backSide) "Tana, orqa tomoni" else "Tana, old tomoni" }) {
         val factor = minOf(size.width / 200f, size.height / 440f)
         translate((size.width - 200f * factor) / 2f, (size.height - 440f * factor) / 2f) { scale(factor, factor, pivot = Offset.Zero) {

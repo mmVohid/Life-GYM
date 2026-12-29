@@ -9,6 +9,27 @@ enum class Metric(val title: String, val unit: String, val of: (Measure) -> Doub
     SON("Son", "sm", { it.thigh }, { m, v -> m.copy(thigh = v) }),
 }
 
+/** Qabul qilinadigan qiymatlar; undan tashqarisi xato yozilgan deb hisoblanadi. */
+val Metric.range: IntRange
+    get() = when (this) {
+        Metric.VAZN -> 30..250
+        Metric.KOKRAK -> 50..200
+        Metric.BEL -> 40..200
+        Metric.BICEPS -> 15..70
+        Metric.SON -> 25..110
+    }
+
+val heightRange = 120..230
+
+fun Metric.accepts(value: Double) = value >= range.first && value <= range.last
+
+fun Metric.goalIn(data: Data): Double? = data.goals[name]?.takeIf { accepts(it) }
+
+/** Bo‘sh matn xato emas; son bo‘lmasa yoki oraliqdan tashqarida bo‘lsa – xato. */
+fun Metric.isWrong(text: String) = text.isNotBlank() && text.replace(',', '.').toDoubleOrNull()?.let { accepts(it) } != true
+
+val Metric.hint: String get() = "${range.first}–${range.last} $unit oralig‘ida yozing"
+
 /** Sana bo‘yicha o‘sish tartibida (sana, qiymat). */
 fun history(list: List<Measure>, metric: Metric): List<Pair<String, Double>> =
     list.filter { metric.of(it) > 0 }.sortedBy { it.date }.map { it.date to metric.of(it) }

@@ -149,9 +149,9 @@ private fun BodyCard(
     onLevels: () -> Unit, onGoal: () -> Unit, onMeasure: () -> Unit,
 ) {
     val data = store.data
-    fun goalOf(metric: Metric) = if (showGoal) data.goals[metric.name] else null
+    fun goalOf(metric: Metric) = if (showGoal) metric.goalIn(data) else null
     val shape = shapeOf({ latest(data.measures, it) }, data.height)
-    val goalShape = if (showGoal) shapeOf({ data.goals[it.name] ?: latest(data.measures, it) }, data.height) else null
+    val goalShape = if (showGoal) shapeOf({ it.goalIn(data) ?: latest(data.measures, it) }, data.height) else null
     var turns by rememberSaveable { mutableIntStateOf(0) }
     val angle by animateFloatAsState(turns * 180f, tween(500), label = "turn")
     val turned = ((angle % 360f) + 360f) % 360f
@@ -199,7 +199,7 @@ private fun BodyCard(
         RoundButton(R.drawable.ic_ruler, "O‘lchovlarni kiritish", Bg, Ink, onMeasure, Modifier.align(Alignment.TopEnd))
         RoundButton(
             R.drawable.ic_target, "Maqsadni ko‘rsatish", if (showGoal) Ink else Bg, if (showGoal) Color.White else Ink,
-            onGoal, Modifier.align(Alignment.TopEnd).padding(top = 56.dp),
+            onGoal, Modifier.align(Alignment.TopEnd).padding(end = 56.dp),
         )
         RoundButton(R.drawable.ic_rotate, "Tanani aylantirish", Ink, Color.White, { turns++ }, Modifier.align(Alignment.BottomEnd))
         Text(if (back) "Orqa" else "Oldi", Modifier.align(Alignment.BottomStart).padding(8.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

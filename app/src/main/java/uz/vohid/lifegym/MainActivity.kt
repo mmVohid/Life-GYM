@@ -64,11 +64,11 @@ private val tabs = listOf("Bugun", "Kalendar", "Progress", "Profil")
 @Composable
 private fun App(store: Store) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    // "" = tab ekrani, "settings", "body" yoki "workout"
+    // "" = tab ekrani, "settings", "plan", "body" yoki "workout"
     var screen by rememberSaveable { mutableStateOf("") }
     var day by rememberSaveable { mutableIntStateOf(-1) }
     var exercise by rememberSaveable { mutableStateOf("") }
-    BackHandler(screen != "") { screen = "" }
+    BackHandler(screen != "") { screen = if (screen == "plan") "settings" else "" }
 
     val holder = rememberSaveableStateHolder()
     val selectedDay = if (day in store.data.plan.indices) day else suggestedDay(store.data)
@@ -82,7 +82,8 @@ private fun App(store: Store) {
         ) { key ->
             holder.SaveableStateProvider(key) {
                 when (key) {
-                    "settings" -> SettingsScreen(store) { screen = "" }
+                    "settings" -> SettingsScreen(store, { screen = "plan" }) { screen = "" }
+                    "plan" -> PlanScreen(store) { screen = "settings" }
                     "body" -> HistoryScreen(store) { screen = "" }
                     "workout" -> WorkoutScreen(store, selectedDay, exercise, { exercise = it }) { screen = "" }
                     tabs[0] -> HomeScreen(store, selectedDay, { day = it }) {

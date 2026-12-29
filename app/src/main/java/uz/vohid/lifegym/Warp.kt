@@ -42,7 +42,11 @@ private fun warpX(x: Float, y: Float, s: BodyShape): Float {
         }
         y < 96f && x < 62f -> x - shift * lerp(y, 70f to 0f, 96f to 1f)
         y <= 215f -> 100 - (100 - x) * lerp(y, 72f to 1f, 100f to s.chest, 132f to s.chest, 172f to s.waist, 215f to hips)
-        else -> 80 + (x - 80) * lerp(y, 215f to hips, 240f to s.thigh, 300f to s.thigh, 340f to 1f)
+        else -> {
+            val k = lerp(y, 215f to hips, 240f to s.thigh, 300f to s.thigh, 340f to 1f)
+            // Ichki tomon kamroq kengayadi, aks holda ikki oyoq qo‘shilib ketadi.
+            80 + (x - 80) * if (x > 80 && k > 1) 1 + (k - 1) * 0.3f else k
+        }
     }
     return result.coerceAtMost(100f)
 }

@@ -77,7 +77,7 @@ fun Screen(bottom: (@Composable ColumnScope.() -> Unit)? = null, content: @Compo
 
 @Composable
 fun Title(sub: String, title: String) = Column(Modifier.padding(bottom = 8.dp)) {
-    Text(sub, color = Muted, fontSize = 15.sp)
+    if (sub.isNotEmpty()) Text(sub, color = Muted, fontSize = 15.sp)
     Text(title, fontSize = 40.sp, fontWeight = FontWeight.Bold, lineHeight = 44.sp, letterSpacing = (-1.2).sp)
 }
 
@@ -144,14 +144,14 @@ fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
 /** Yorliq chapda, qiymat o‘ngda. */
 @Composable
 fun Field(
-    label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, hint: String = "", note: String = "",
+    label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, hint: String = "", note: String = "", error: Boolean = false,
     onChange: (String) -> Unit,
 ) = Row(
     Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.padding(end = 16.dp)) {
         Text(label)
-        if (note.isNotEmpty()) Text(note, color = Muted, fontSize = 12.sp)
+        if (note.isNotEmpty()) Text(note, color = if (error) Red else Muted, fontSize = 12.sp)
     }
     BasicTextField(
         value, onChange, Modifier.weight(1f).padding(vertical = 16.dp), singleLine = true,
