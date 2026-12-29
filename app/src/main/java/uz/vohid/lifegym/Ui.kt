@@ -195,10 +195,12 @@ fun Field(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalBottomSheet(
+fun Sheet(
+    onDismiss: () -> Unit, container: Color = Bg, text: Color = Ink, content: @Composable ColumnScope.() -> Unit,
+) = ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    containerColor = Bg, contentColor = Ink, tonalElevation = 0.dp,
+    containerColor = container, contentColor = text, tonalElevation = 0.dp,
 ) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
