@@ -42,6 +42,11 @@ class LevelsTest {
         assertEquals(emptyMap<Muscle, Double>(), musclesOf("Stanovoy", emptyMap()))
     }
 
+    @Test fun everyMuscleBelongsToOneGroup() {
+        assertEquals(Muscle.entries.toSet(), Size.entries.flatMap { musclesBySize(it) }.toSet())
+        assertEquals(Muscle.entries.size, Size.entries.sumOf { musclesBySize(it).size })
+    }
+
     @Test fun overallIsAverageOfAllMuscles() {
         assertEquals(1, overallLevel(emptyMap()))
         assertEquals(1, overallLevel(mapOf(Muscle.KOKRAK to 20)))

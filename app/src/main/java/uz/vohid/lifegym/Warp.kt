@@ -3,7 +3,10 @@ package uz.vohid.lifegym
 import java.util.Locale
 
 /** Chizma qismlarining kenglik koeffitsientlari; 1 – o‘rtacha. */
-data class BodyShape(val chest: Float = 1f, val waist: Float = 1f, val biceps: Float = 1f, val thigh: Float = 1f)
+data class BodyShape(
+    val chest: Float = 1f, val waist: Float = 1f, val biceps: Float = 1f, val thigh: Float = 1f,
+    val shoulders: Float = 1f, val hips: Float = 1f, val forearm: Float = 1f, val calf: Float = 1f,
+)
 
 // 170 sm bo‘y uchun chizmaning o‘rtacha o‘lchamlari.
 private fun factor(value: Double?, reference: Double, height: Int): Float {
@@ -13,10 +16,14 @@ private fun factor(value: Double?, reference: Double, height: Int): Float {
 }
 
 fun shapeOf(values: (Metric) -> Double?, height: Int) = BodyShape(
-    factor(values(Metric.KOKRAK), 98.0, height),
-    factor(values(Metric.BEL), 80.0, height),
-    factor(values(Metric.BICEPS), 32.0, height),
-    factor(values(Metric.SON), 55.0, height),
+    chest = factor(values(Metric.KOKRAK), 98.0, height),
+    waist = factor(values(Metric.BEL), 80.0, height),
+    biceps = factor(values(Metric.BICEPS), 32.0, height),
+    thigh = factor(values(Metric.SON), 55.0, height),
+    shoulders = factor(values(Metric.YELKA), 112.0, height),
+    hips = factor(values(Metric.DUMBA), 95.0, height),
+    forearm = factor(values(Metric.BILAK), 27.0, height),
+    calf = factor(values(Metric.BOLDIR), 36.0, height),
 )
 
 private fun lerp(y: Float, vararg points: Pair<Float, Float>): Float {
@@ -31,19 +38,21 @@ private fun lerp(y: Float, vararg points: Pair<Float, Float>): Float {
 
 /** Chap yarmidagi bitta nuqtaning yangi x qiymati. */
 private fun warpX(x: Float, y: Float, s: BodyShape): Float {
-    val shift = (s.chest - 1) * 39
+    val shift = (s.chest - 1) * 39 + (s.shoulders - 1) * 20 * lerp(y, 96f to 1f, 128f to 0f)
     val inner = lerp(y, 128f to 62f, 178f to 50f, 270f to 48f)
-    val hips = (s.waist + s.thigh) / 2
+    val top = (s.hips + s.thigh) / 2
     val result = when {
         y in 96f..270f && x < inner -> { // qo‘l
             val axis = lerp(y, 100f to 52f, 175f to 42f, 250f to 22f)
-            val k = lerp(y, 96f to 1f, 115f to s.biceps, 155f to s.biceps, 180f to 1f)
+            val k = lerp(y, 96f to 1f, 115f to s.biceps, 150f to s.biceps, 175f to s.forearm, 200f to s.forearm, 225f to 1f)
             axis + (x - axis) * k - shift
         }
         y < 96f && x < 62f -> x - shift * lerp(y, 70f to 0f, 96f to 1f)
-        y <= 215f -> 100 - (100 - x) * lerp(y, 72f to 1f, 100f to s.chest, 132f to s.chest, 172f to s.waist, 215f to hips)
+        y <= 215f -> 100 - (100 - x) * lerp(
+            y, 72f to 1f, 90f to s.shoulders, 110f to s.chest, 132f to s.chest, 172f to s.waist, 202f to s.hips, 215f to top,
+        )
         else -> {
-            val k = lerp(y, 215f to hips, 240f to s.thigh, 300f to s.thigh, 340f to 1f)
+            val k = lerp(y, 215f to top, 240f to s.thigh, 295f to s.thigh, 322f to 1f, 345f to s.calf, 378f to s.calf, 405f to 1f)
             // Ichki tomon kamroq kengayadi, aks holda ikki oyoq qo‘shilib ketadi.
             80 + (x - 80) * if (x > 80 && k > 1) 1 + (k - 1) * 0.3f else k
         }

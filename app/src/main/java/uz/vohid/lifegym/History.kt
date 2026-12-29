@@ -1,11 +1,16 @@
 package uz.vohid.lifegym
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,17 +67,20 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
                 note = if (wrongHeight) "${heightRange.first}–${heightRange.last} oralig‘ida" else "", error = true,
             ) { height = it.filter(Char::isDigit).take(3) }
         }
-        Caption("Aylana o‘lchamlari, sm")
-        Group {
-            Metric.entries.drop(1).forEachIndexed { i, metric ->
-                if (i > 0) Divider()
-                field(metric, metric.title)
+        Size.entries.forEach { size ->
+            Caption("${size.title} mushaklar, sm")
+            Group {
+                Metric.entries.filter { it.size == size }.forEachIndexed { i, metric ->
+                    if (i > 0) Divider()
+                    field(metric, metric.title)
+                }
             }
         }
         } else {
-            Caption("Maqsad o‘lchamlari, sm")
+            Size.entries.forEach { size ->
+            Caption("Maqsad: ${size.title.lowercase()} mushaklar, sm")
             Group {
-                goals.keys.forEachIndexed { i, metric ->
+                goals.keys.filter { it.size == size }.forEachIndexed { i, metric ->
                     if (i > 0) Divider()
                     val now = values.getValue(metric).toNumber()?.takeIf { it > 0 }
                     val goal = goals.getValue(metric).toNumber()?.takeIf { it > 0 }
@@ -88,6 +96,7 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
                         goals = goals + (metric to it.take(6))
                     }
                 }
+            }
             }
             Group { Toggle("Konturni ko‘rsatish", data.showGoal) { on -> store.update { it.copy(showGoal = on) } } }
             Text("Bo‘sh qolgan o‘lcham hozirgidek chiziladi.", Modifier.padding(horizontal = 20.dp), color = Muted, fontSize = 13.sp)
@@ -141,7 +150,15 @@ fun HistoryScreen(store: Store, onBack: () -> Unit) {
     Screen {
         TextLink("‹ Orqaga") { onBack() }
         Title("O‘lchovlar", "Tarix")
-        Segmented(Metric.entries.map { it.title }, metricIndex) { metricIndex = it }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Metric.entries.forEachIndexed { i, item ->
+                Box(
+                    Modifier.tap { metricIndex = i }.height(40.dp).clip(CircleShape)
+                        .background(if (i == metricIndex) Ink else Color.White).padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(item.title, color = if (i == metricIndex) Color.White else Muted, fontSize = 13.sp) }
+            }
+        }
         Segmented(listOf("1 oy", "3 oy", "1 yil"), period) { period = it }
         Group {
             Column(Modifier.padding(top = 16.dp, bottom = 4.dp)) {

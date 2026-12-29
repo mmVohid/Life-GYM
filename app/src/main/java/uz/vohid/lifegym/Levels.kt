@@ -13,6 +13,19 @@ enum class Muscle(val title: String) {
     TRAPETS("Trapetsiya"), ORQA("Orqa"), BEL("Bel"), DUMBA("Dumba"), SON("Son"), BOLDIR("Boldir"),
 }
 
+val Muscle.size: Size
+    get() = when (this) {
+        Muscle.SON, Muscle.DUMBA, Muscle.ORQA, Muscle.KOKRAK -> Size.KATTA
+        Muscle.YELKA, Muscle.TRICEPS, Muscle.TRAPETS, Muscle.PRESS, Muscle.BEL -> Size.ORTACHA
+        Muscle.BICEPS, Muscle.BILAK, Muscle.BOLDIR -> Size.KICHIK
+    }
+
+/** Guruhdagi mushaklar, oynada ko‘rinadigan tartibda. */
+fun musclesBySize(size: Size): List<Muscle> = listOf(
+    Muscle.SON, Muscle.DUMBA, Muscle.ORQA, Muscle.KOKRAK, Muscle.YELKA, Muscle.TRICEPS, Muscle.TRAPETS,
+    Muscle.PRESS, Muscle.BEL, Muscle.BICEPS, Muscle.BILAK, Muscle.BOLDIR,
+).filter { it.size == size }
+
 /** [level]-darajaga yetish uchun kerakli jami set: 1 → 5, 40 → 1253. */
 fun setsFor(level: Int): Int = (level * (level + 7) / 1.5).roundToInt()
 

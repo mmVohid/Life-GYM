@@ -11,7 +11,9 @@ import java.io.File
 import java.time.LocalDate
 
 data class SetLog(val date: String, val exercise: String, val weight: Double, val reps: Int)
-data class Measure(val date: String, val weight: Double, val chest: Double, val waist: Double, val biceps: Double, val thigh: Double)
+data class Measure(val date: String, val weight: Double, val chest: Double, val waist: Double, val biceps: Double, val thigh: Double,
+    val shoulders: Double = 0.0, val hips: Double = 0.0, val forearm: Double = 0.0, val calf: Double = 0.0,
+)
 data class Day(val name: String, val exercises: List<String>)
 
 data class Data(
@@ -46,6 +48,7 @@ fun Data.toJson(): String = JSONObject()
     .put("measures", JSONArray(measures.map {
         JSONObject().put("d", it.date).put("w", it.weight).put("chest", it.chest)
             .put("waist", it.waist).put("biceps", it.biceps).put("thigh", it.thigh)
+            .put("shoulders", it.shoulders).put("hips", it.hips).put("forearm", it.forearm).put("calf", it.calf)
     }))
     .put("plan", JSONArray(plan.map { JSONObject().put("n", it.name).put("e", JSONArray(it.exercises)) }))
     .put("rest", restSeconds).put("goal", weeklyGoal).put("sound", sound).put("vibrate", vibrate)
@@ -65,7 +68,9 @@ fun parseData(text: String): Data {
         },
         measures = o.getJSONArray("measures").map {
             Measure(LocalDate.parse(it.getString("d")).toString(), it.getDouble("w"), it.getDouble("chest"),
-                it.getDouble("waist"), it.getDouble("biceps"), it.getDouble("thigh"))
+                it.getDouble("waist"), it.getDouble("biceps"), it.getDouble("thigh"),
+                // Eski nusxalarda bu o‘lchamlar yo‘q.
+                it.optDouble("shoulders", 0.0), it.optDouble("hips", 0.0), it.optDouble("forearm", 0.0), it.optDouble("calf", 0.0))
         },
         plan = o.getJSONArray("plan").map { d ->
             val e = d.getJSONArray("e")

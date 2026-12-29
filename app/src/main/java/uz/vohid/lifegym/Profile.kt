@@ -87,37 +87,33 @@ private fun LevelSheet(muscles: Map<Muscle, Progress>, unknown: Int, onDismiss: 
         Text("Umumiy Lvl ${overallLevel(muscles.mapValues { it.value.level })}", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("${Muscle.entries.size} mushak darajasining o‘rtachasi, eng kami 1", color = Muted, fontSize = 13.sp)
     }
-    val list = muscles.entries.sortedByDescending { it.value.points }
-    Group {
-        if (list.isEmpty()) Line("Hali daraja yo‘q. 1-daraja uchun 5 set.")
-        list.forEachIndexed { i, (muscle, p) ->
-            if (i > 0) Divider()
-            Column(Modifier.padding(vertical = 14.dp)) {
-                Row {
-                    Text(muscle.title, Modifier.weight(1f))
-                    Text("${p.level}-daraja", fontWeight = FontWeight.SemiBold)
-                }
-                Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(Sep)) {
-                    Box(Modifier.fillMaxWidth(p.part).height(6.dp).background(if (p.dropsIn != null) Red else Ink))
-                }
-                Text(
-                    when {
-                        p.dropsIn != null -> "${p.dropsIn} kundan keyin ${p.level - 1}-darajaga tushadi"
-                        p.level >= MAX_LEVEL -> "Eng yuqori daraja"
-                        else -> "Keyingi darajagacha ${p.next} set"
-                    },
-                    color = if (p.dropsIn != null) Red else Muted, fontSize = 12.sp,
-                )
+    Size.entries.forEach { size ->
+        Caption("${size.title} · haftasiga ${size.weekly} set")
+        Group {
+            musclesBySize(size).forEachIndexed { i, muscle ->
+                if (i > 0) Divider()
+                MuscleRow(muscle, muscles[muscle] ?: Progress(0, 0.0, null))
             }
         }
-    }
-    val rest = Muscle.entries.filter { it !in muscles }
-    if (list.isNotEmpty() && rest.isNotEmpty()) {
-        Group { Line("Hali boshlanmagan: " + rest.joinToString { it.title }) }
     }
     if (unknown > 0) {
         Text("$unknown ta mashq mushakka bog‘lanmagan. Sozlamalarda mashqni bosib mushagini tanlang.",
             Modifier.padding(horizontal = 20.dp), color = Muted, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun MuscleRow(muscle: Muscle, p: Progress) = Column(Modifier.padding(vertical = 10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(muscle.title, Modifier.weight(1f))
+        if (p.level < MAX_LEVEL) Text("yana ${p.next} set", Modifier.padding(end = 8.dp), color = Muted, fontSize = 12.sp)
+        Text("${p.level}-daraja", color = if (p.level > 0) Ink else Muted, fontWeight = FontWeight.SemiBold)
+    }
+    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(Sep)) {
+        Box(Modifier.fillMaxWidth(p.part).height(4.dp).background(if (p.dropsIn != null) Red else Ink))
+    }
+    if (p.dropsIn != null) {
+        Text("${p.dropsIn} kundan keyin ${p.level - 1}-darajaga tushadi", Modifier.padding(top = 4.dp), color = Red, fontSize = 12.sp)
     }
 }
 

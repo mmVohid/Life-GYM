@@ -18,6 +18,12 @@ class WarpTest {
         assertEquals(100f, x(warp("M100 110", big)), 0.001f)
     }
 
+    @Test fun calfChangesOnlyTheLowerLeg() {
+        val big = BodyShape(calf = 1.2f)
+        assertTrue(x(warp("M66 360", big)) < 66f)
+        assertEquals(61f, x(warp("M61 260", big)), 0.001f)
+    }
+
     @Test fun factorsAreLimitedAndMissingValuesAreNeutral() {
         assertEquals(BodyShape(), shapeOf({ null }, 170))
         assertEquals(1.3f, shapeOf({ 500.0 }, 170).biceps, 0.001f)

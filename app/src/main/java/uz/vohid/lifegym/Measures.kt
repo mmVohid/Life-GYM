@@ -1,23 +1,25 @@
 package uz.vohid.lifegym
 
-/** Bitta ko‘rsatkich. 0 qiymati "kiritilmagan" degani. */
-enum class Metric(val title: String, val unit: String, val of: (Measure) -> Double, val with: (Measure, Double) -> Measure) {
-    VAZN("Vazn", "kg", { it.weight }, { m, v -> m.copy(weight = v) }),
-    KOKRAK("Ko‘krak", "sm", { it.chest }, { m, v -> m.copy(chest = v) }),
-    BEL("Bel", "sm", { it.waist }, { m, v -> m.copy(waist = v) }),
-    BICEPS("Biceps", "sm", { it.biceps }, { m, v -> m.copy(biceps = v) }),
-    SON("Son", "sm", { it.thigh }, { m, v -> m.copy(thigh = v) }),
+/** Mushak kattaligi bo‘yicha guruhlar; [weekly] – haftalik set mo‘ljali. */
+enum class Size(val title: String, val weekly: String) {
+    KATTA("Katta", "10–20"), ORTACHA("O‘rtacha", "8–16"), KICHIK("Kichik", "6–14"),
 }
 
-/** Qabul qilinadigan qiymatlar; undan tashqarisi xato yozilgan deb hisoblanadi. */
-val Metric.range: IntRange
-    get() = when (this) {
-        Metric.VAZN -> 30..250
-        Metric.KOKRAK -> 50..200
-        Metric.BEL -> 40..200
-        Metric.BICEPS -> 15..70
-        Metric.SON -> 25..110
-    }
+/** Bitta ko‘rsatkich. 0 qiymati "kiritilmagan" degani. [size] – vazndan boshqalarida guruh. */
+enum class Metric(
+    val title: String, val unit: String, val size: Size?, val range: IntRange,
+    val of: (Measure) -> Double, val with: (Measure, Double) -> Measure,
+) {
+    VAZN("Vazn", "kg", null, 30..250, { it.weight }, { m, v -> m.copy(weight = v) }),
+    KOKRAK("Ko‘krak", "sm", Size.KATTA, 50..200, { it.chest }, { m, v -> m.copy(chest = v) }),
+    SON("Son", "sm", Size.KATTA, 25..110, { it.thigh }, { m, v -> m.copy(thigh = v) }),
+    DUMBA("Dumba", "sm", Size.KATTA, 50..200, { it.hips }, { m, v -> m.copy(hips = v) }),
+    YELKA("Yelka", "sm", Size.ORTACHA, 70..200, { it.shoulders }, { m, v -> m.copy(shoulders = v) }),
+    BEL("Bel", "sm", Size.ORTACHA, 40..200, { it.waist }, { m, v -> m.copy(waist = v) }),
+    BICEPS("Biceps", "sm", Size.KICHIK, 15..70, { it.biceps }, { m, v -> m.copy(biceps = v) }),
+    BILAK("Bilak", "sm", Size.KICHIK, 15..50, { it.forearm }, { m, v -> m.copy(forearm = v) }),
+    BOLDIR("Boldir", "sm", Size.KICHIK, 20..65, { it.calf }, { m, v -> m.copy(calf = v) }),
+}
 
 val heightRange = 120..230
 
