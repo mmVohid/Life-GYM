@@ -42,8 +42,9 @@ class LevelsTest {
         assertEquals(emptyMap<Muscle, Double>(), musclesOf("Stanovoy", emptyMap()))
     }
 
-    @Test fun muscleMassEstimate() {
-        assertEquals(32.46, muscleMass(72.4, 175, 22)!!, 0.01)
-        assertNull(muscleMass(72.4, 0, 22))
+    @Test fun overallIsAverageOfAllMuscles() {
+        assertEquals(1, overallLevel(emptyMap()))
+        assertEquals(1, overallLevel(mapOf(Muscle.KOKRAK to 20)))
+        assertEquals(3, overallLevel(Muscle.entries.associateWith { 3 }))
     }
 }

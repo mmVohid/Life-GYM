@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.sp
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
-import kotlin.math.roundToInt
 
 private val quotes = listOf(
     "Bugungi bitta set ham hisob.",
@@ -59,52 +58,15 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
     val today = LocalDate.now()
     val muscles = remember(data.sets, data.muscles, today) { progress(data.sets, data.muscles, today) }
     val levels = muscles.mapValues { it.value.level }
-    val weight = latest(data.measures, Metric.VAZN)
     var measuring by rememberSaveable { mutableStateOf(false) }
+    var showLevels by rememberSaveable { mutableStateOf(false) }
 
     Screen {
         Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Profil", Modifier.weight(1f), fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp)
             RoundButton(R.drawable.ic_settings, "Sozlamalar", Color.White, Ink, onSettings)
         }
-        BodyCard(store, levels) { measuring = true }
-
-        val mass = muscleMass(weight ?: 0.0, data.height, data.age)
-        Group {
-            if (mass == null) Line("Taxminiy mushak", "Vazn, bo‘y, yosh ›", onClick = { measuring = true })
-            else Line("Taxminiy mushak", "≈ ${mass.roundToInt()} kg", Ink) { measuring = true }
-        }
-
-        Caption("Mushak darajalari")
-        Group {
-            val list = muscles.entries.sortedByDescending { it.value.points }
-            if (list.isEmpty()) Line("Hali daraja yo‘q. 1-daraja uchun 5 set.")
-            list.forEachIndexed { i, (muscle, p) ->
-                if (i > 0) Divider()
-                Column(Modifier.padding(vertical = 14.dp)) {
-                    Row {
-                        Text(muscle.title, Modifier.weight(1f))
-                        Text("${p.level}-daraja", fontWeight = FontWeight.SemiBold)
-                    }
-                    Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(Sep)) {
-                        Box(Modifier.fillMaxWidth(p.part).height(6.dp).background(if (p.dropsIn != null) Red else Ink))
-                    }
-                    Text(
-                        when {
-                            p.dropsIn != null -> "${p.dropsIn} kundan keyin ${p.level - 1}-darajaga tushadi"
-                            p.level >= MAX_LEVEL -> "Eng yuqori daraja"
-                            else -> "Keyingi darajagacha ${p.next} set"
-                        },
-                        color = if (p.dropsIn != null) Red else Muted, fontSize = 12.sp,
-                    )
-                }
-            }
-        }
-        val unknown = data.sets.map { it.exercise }.distinct().count { musclesOf(it, data.muscles).isEmpty() }
-        if (unknown > 0) {
-            Text("$unknown ta mashq mushakka bog‘lanmagan. Sozlamalarda mashqni bosib mushagini tanlang.",
-                Modifier.padding(horizontal = 20.dp), color = Muted, fontSize = 13.sp)
-        }
+        BodyCard(store, levels, { showLevels = true }) { measuring = true }
 
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
         val days = data.sets.filter { it.date >= monday }.map { it.date }.distinct().size
@@ -118,7 +80,51 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
         }
     }
 
+    if (showLevels) {
+        val unknown = data.sets.map { it.exercise }.distinct().count { musclesOf(it, data.muscles).isEmpty() }
+        LevelSheet(muscles, unknown) { showLevels = false }
+    }
     if (measuring) MeasureSheet(store, { measuring = false }) { measuring = false; onBody() }
+}
+
+@Composable
+private fun LevelSheet(muscles: Map<Muscle, Progress>, unknown: Int, onDismiss: () -> Unit) = Sheet(onDismiss) {
+    Column {
+        Text("Umumiy Lvl ${overallLevel(muscles.mapValues { it.value.level })}", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("${Muscle.entries.size} mushak darajasining o‘rtachasi, eng kami 1", color = Muted, fontSize = 13.sp)
+    }
+    val list = muscles.entries.sortedByDescending { it.value.points }
+    Group {
+        if (list.isEmpty()) Line("Hali daraja yo‘q. 1-daraja uchun 5 set.")
+        list.forEachIndexed { i, (muscle, p) ->
+            if (i > 0) Divider()
+            Column(Modifier.padding(vertical = 14.dp)) {
+                Row {
+                    Text(muscle.title, Modifier.weight(1f))
+                    Text("${p.level}-daraja", fontWeight = FontWeight.SemiBold)
+                }
+                Box(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(Sep)) {
+                    Box(Modifier.fillMaxWidth(p.part).height(6.dp).background(if (p.dropsIn != null) Red else Ink))
+                }
+                Text(
+                    when {
+                        p.dropsIn != null -> "${p.dropsIn} kundan keyin ${p.level - 1}-darajaga tushadi"
+                        p.level >= MAX_LEVEL -> "Eng yuqori daraja"
+                        else -> "Keyingi darajagacha ${p.next} set"
+                    },
+                    color = if (p.dropsIn != null) Red else Muted, fontSize = 12.sp,
+                )
+            }
+        }
+    }
+    val rest = Muscle.entries.filter { it !in muscles }
+    if (list.isNotEmpty() && rest.isNotEmpty()) {
+        Group { Line("Hali boshlanmagan: " + rest.joinToString { it.title }) }
+    }
+    if (unknown > 0) {
+        Text("$unknown ta mashq mushakka bog‘lanmagan. Sozlamalarda mashqni bosib mushagini tanlang.",
+            Modifier.padding(horizontal = 20.dp), color = Muted, fontSize = 13.sp)
+    }
 }
 
 @Composable
@@ -129,7 +135,7 @@ private fun RoundButton(icon: Int, label: String, color: Color, tint: Color, onC
 
 /** Tana chizmasi: tugma yoki gorizontal surish bilan aylanadi. */
 @Composable
-private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onMeasure: () -> Unit) {
+private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onLevels: () -> Unit, onMeasure: () -> Unit) {
     val data = store.data
     var turns by rememberSaveable { mutableIntStateOf(0) }
     val angle by animateFloatAsState(turns * 180f, tween(500), label = "turn")
@@ -166,6 +172,14 @@ private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onMeasure: () -> Un
                 Value("Biceps", latest(data.measures, Metric.BICEPS), "sm", true)
                 Value("Bo‘y", data.height.toDouble(), "sm", true)
             }
+        }
+        Row(
+            Modifier.align(Alignment.TopStart).tap(onLevels).height(48.dp).clip(CircleShape).background(Ink)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Lvl ${overallLevel(levels)}", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("›", Modifier.padding(start = 8.dp), color = Color(0xFFAEAEB2))
         }
         RoundButton(R.drawable.ic_ruler, "O‘lchovlarni kiritish", Bg, Ink, onMeasure, Modifier.align(Alignment.TopEnd))
         RoundButton(R.drawable.ic_rotate, "Tanani aylantirish", Ink, Color.White, { turns++ }, Modifier.align(Alignment.BottomEnd))

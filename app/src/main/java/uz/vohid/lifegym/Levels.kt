@@ -83,7 +83,5 @@ fun progress(sets: List<SetLog>, custom: Map<String, String>, today: LocalDate):
     }
 }
 
-/** Skelet mushagi massasi, kg (Lee va boshq., 2000; kattalar, erkak). Chamalash. */
-fun muscleMass(weight: Double, heightCm: Int, age: Int): Double? =
-    if (weight <= 0 || heightCm !in 120..230 || age !in 18..90) null
-    else 0.244 * weight + 7.8 * heightCm / 100.0 + 6.6 - 0.098 * age - 3.3
+/** Barcha mushaklar darajasining o‘rtachasi (pastga yaxlitlanadi), eng kami 1. */
+fun overallLevel(levels: Map<Muscle, Int>): Int = (levels.values.sum() / Muscle.entries.size).coerceAtLeast(1)

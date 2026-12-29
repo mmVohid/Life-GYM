@@ -30,7 +30,6 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
     var values by remember { mutableStateOf(initial) }
     var touched by remember { mutableStateOf(emptySet<Metric>()) }
     var height by remember { mutableStateOf(data.height.takeIf { it > 0 }?.toString() ?: "") }
-    var age by remember { mutableStateOf(data.age.takeIf { it > 0 }?.toString() ?: "") }
 
     @Composable
     fun field(metric: Metric, label: String) =
@@ -49,8 +48,6 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
             field(Metric.VAZN, "Vazn, kg")
             Divider()
             Field("Bo‘y, sm", height, KeyboardType.Number, "kiriting") { height = it.filter(Char::isDigit).take(3) }
-            Divider()
-            Field("Yosh", age, KeyboardType.Number, "kiriting") { age = it.filter(Char::isDigit).take(2) }
         }
         Caption("Aylana o‘lchamlari, sm")
         Group {
@@ -67,7 +64,6 @@ fun MeasureSheet(store: Store, onDismiss: () -> Unit, onHistory: () -> Unit) {
                 it.copy(
                     measures = record(it.measures, LocalDate.now().toString(), changed),
                     height = height.toIntOrNull() ?: 0,
-                    age = age.toIntOrNull() ?: 0,
                 )
             }
             onDismiss()
