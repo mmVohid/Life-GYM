@@ -1,5 +1,7 @@
 package uz.vohid.lifegym
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.stateDescription
@@ -166,7 +168,7 @@ fun Segmented(items: List<String>, selected: Int, dot: Int = -1, done: Set<Int> 
             Box(
                 Modifier.weight(1f).semantics { if (state.isNotEmpty()) stateDescription = state }
                     .tap { onSelect(i) }.height(40.dp).clip(CircleShape)
-                    .background(if (i == selected) Raised else Color.Transparent),
+                    .background(animateColorAsState(if (i == selected) Raised else Raised.copy(alpha = 0f), tween(250), label = "segment").value),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(name, color = if (i == selected) Ink else Muted, fontSize = 13.sp, maxLines = 1,

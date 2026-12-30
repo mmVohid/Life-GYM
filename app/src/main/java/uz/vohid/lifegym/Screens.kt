@@ -53,6 +53,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.roundToInt
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -94,20 +101,49 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
 
     BackHandler(draft != null) { finish() }
 
-    // Chapga-o‘ngga surilsa hafta kuni almashadi (tahrirlashda emas).
+    // Chapga-o‘ngga surilsa hafta kuni almashadi (tahrirlashda emas). Mazmun barmoqqa ergashadi.
     val shownDay by rememberUpdatedState(day)
     val selectDay by rememberUpdatedState(onDay)
     val editing by rememberUpdatedState(draft != null)
+    val slide = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var width by remember { mutableFloatStateOf(1f) }
+    val settle = spring<Float>(dampingRatio = .9f, stiffness = Spring.StiffnessLow)
+    /** Eski kun yumshoq chiqib ketadi, yangisi qarshi tomondan kirib keladi. */
+    fun goTo(target: Int) {
+        if (target == shownDay) return
+        val out = width * if (target > shownDay) -.35f else .35f
+        scope.launch {
+            slide.animateTo(out, tween(150, easing = FastOutLinearInEasing))
+            selectDay(target)
+            slide.snapTo(-out)
+            slide.animateTo(0f, settle)
+        }
+    }
+    val sliding = Modifier.graphicsLayer {
+        translationX = slide.value
+        alpha = (1f - abs(slide.value) / (width * .4f)).coerceIn(0f, 1f)
+    }
+
     Box(
-        Modifier.fillMaxSize().pointerInput(Unit) {
+        Modifier.fillMaxSize().onSizeChanged { width = it.width.toFloat() }.pointerInput(Unit) {
             var moved = 0f
             detectHorizontalDragGestures(
                 onDragStart = { moved = 0f },
                 onDragEnd = {
                     val target = shownDay + if (moved < 0) 1 else -1
-                    if (!editing && abs(moved) > 56.dp.toPx() && target in dayLabels.indices) selectDay(target)
+                    if (!editing && abs(moved) > 56.dp.toPx() && target in dayLabels.indices) goTo(target)
+                    else scope.launch { slide.animateTo(0f, settle) }
                 },
-            ) { _, amount -> moved += amount }
+                onDragCancel = { scope.launch { slide.animateTo(0f, settle) } },
+            ) { _, amount ->
+                moved += amount
+                if (!editing) {
+                    // Chetki kunda tortilish sezilib turadi.
+                    val edge = shownDay + (if (moved < 0) 1 else -1) !in dayLabels.indices
+                    scope.launch { slide.snapTo((moved * if (edge) .08f else .3f)) }
+                }
+            }
         },
     ) {
         Screen(bottom = {
@@ -117,7 +153,7 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
             }
         }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).padding(end = 12.dp)) {
+                Box(Modifier.weight(1f).padding(end = 12.dp).then(sliding)) {
                     Title(
                         if (draft != null) "Tahrirlash · ${weekdays[day]}" else "${weekdays[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${months[now.monthValue - 1].lowercase()}",
                         data.plan[day].name,
@@ -128,7 +164,7 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
             }
 
             if (draft == null) {
-                if (list.isNotEmpty()) Column {
+                if (list.isNotEmpty()) Column(sliding) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("$done / ${list.size} mashq", color = Muted, fontSize = 13.sp)
                         Text("${todaySets.size} set", color = Muted, fontSize = 13.sp)
@@ -138,18 +174,20 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
                         Box(Modifier.fillMaxWidth(part).height(6.dp).clip(CircleShape).background(Ink))
                     }
                 }
-                Segmented(dayLabels, day, todayIndex(), week.map { weekdayOf(it.date) }.toSet(), onDay)
+                Segmented(dayLabels, day, todayIndex(), week.map { weekdayOf(it.date) }.toSet()) { goTo(it) }
             }
 
-            Group {
-                val shown = draft ?: list
-                if (shown.isEmpty()) Line(if (draft == null) "Dam olish kuni. Mashq qo‘shish uchun qalamni bosing." else "Hali mashq yo‘q")
-                if (draft != null) {
-                    DragList(draft, onMove = { from, to -> setDraft(draft.moved(from, to)) }) { removingName = it }
-                } else shown.forEachIndexed { i, name ->
-                    if (i > 0) Divider()
-                    val sets = todaySets.count { it.exercise == name }
-                    ExerciseRow(name, sets, lastBest(data.sets, name, date), name == next) { onExercise(name) }
+            Box(sliding) {
+                Group {
+                    val shown = draft ?: list
+                    if (shown.isEmpty()) Line(if (draft == null) "Dam olish kuni. Mashq qo‘shish uchun qalamni bosing." else "Hali mashq yo‘q")
+                    if (draft != null) {
+                        DragList(draft, onMove = { from, to -> setDraft(draft.moved(from, to)) }) { removingName = it }
+                    } else shown.forEachIndexed { i, name ->
+                        if (i > 0) Divider()
+                        val sets = todaySets.count { it.exercise == name }
+                        ExerciseRow(name, sets, lastBest(data.sets, name, date), name == next) { onExercise(name) }
+                    }
                 }
             }
         }
