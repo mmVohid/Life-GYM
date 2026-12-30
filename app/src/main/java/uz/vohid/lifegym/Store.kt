@@ -15,6 +15,8 @@ data class Measure(val date: String, val weight: Double, val chest: Double, val 
     val shoulders: Double = 0.0, val hips: Double = 0.0, val forearm: Double = 0.0, val calf: Double = 0.0,
 )
 data class Day(val name: String, val exercises: List<String>)
+/** Faqat [date] kuni uchun o‘zgartirilgan ro‘yxat. [base] – o‘sha paytdagi reja: reja o‘zgarsa, bu bekor bo‘ladi. */
+data class TodayPlan(val date: String, val base: List<String>, val exercises: List<String>)
 
 data class Data(
     val sets: List<SetLog> = emptyList(),
@@ -33,6 +35,7 @@ data class Data(
     val showGoal: Boolean = false,
     /** "system", "light" yoki "dark". */
     val theme: String = "system",
+    val todayPlan: TodayPlan? = null,
 )
 
 val defaultPlan = listOf(
@@ -62,6 +65,7 @@ fun Data.toJson(): String = JSONObject()
     .put("rest", restSeconds).put("goal", weeklyGoal).put("sound", sound).put("vibrate", vibrate)
     .put("height", height).put("age", age).put("muscles", JSONObject(muscles))
     .put("goals", JSONObject(goals)).put("showGoal", showGoal).put("theme", theme)
+    .putOpt("today", todayPlan?.let { JSONObject().put("d", it.date).put("b", JSONArray(it.base)).put("e", JSONArray(it.exercises)) })
     .toString()
 
 private fun <T> JSONArray.map(f: (JSONObject) -> T): List<T> = (0 until length()).map { f(getJSONObject(it)) }
@@ -96,6 +100,10 @@ fun parseData(text: String): Data {
         goals = o.optJSONObject("goals")?.let { g -> g.keys().asSequence().associateWith { g.getDouble(it) } }.orEmpty(),
         showGoal = o.optBoolean("showGoal"),
         theme = o.optString("theme", "system"),
+        todayPlan = o.optJSONObject("today")?.let { t ->
+            fun names(key: String) = t.getJSONArray(key).let { a -> (0 until a.length()).map { a.getString(it) } }
+            TodayPlan(t.getString("d"), names("b"), names("e"))
+        },
     )
 }
 

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -154,7 +155,8 @@ fun TextLink(text: String, color: Color = Muted, size: Int = 15, modifier: Modif
 fun BigButton(text: String, color: Color = Ink, content: Color = OnInk, onClick: () -> Unit) = Box(
     Modifier.fillMaxWidth().tap(onClick).height(56.dp).clip(CircleShape).background(color),
     contentAlignment = Alignment.Center,
-) { Text(text, color = content, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+) { Text(text, Modifier.padding(horizontal = 20.dp), color = content, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+    maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
 @Composable
 fun Segmented(items: List<String>, selected: Int, dot: Int = -1, done: Set<Int> = emptySet(), onSelect: (Int) -> Unit) =

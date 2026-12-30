@@ -17,6 +17,14 @@ class PlanTest {
         assertEquals(week, week.toWeek())
     }
 
+    @Test fun todayOnlyEditExpiresNextWeek() {
+        val data = Data().saveForToday("2026-12-30", listOf("Boldir"))
+        assertEquals(listOf("Boldir"), data.exercisesFor(2, "2026-12-30"))
+        assertEquals(data.plan[2].exercises, data.exercisesFor(2, "2027-01-06"))
+        assertEquals(listOf("Press"), data.saveForWeek(2, listOf("Press")).exercisesFor(2, "2026-12-30"))
+        assertEquals(data.todayPlan, data.saveForWeek(0, listOf("Press")).todayPlan)
+    }
+
     @Test fun move() {
         assertEquals(listOf("b", "a", "c"), listOf("a", "b", "c").moved(1, 0))
         assertEquals(listOf("a", "b"), listOf("a", "b").moved(0, -1))

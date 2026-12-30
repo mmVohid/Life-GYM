@@ -1,5 +1,7 @@
 package uz.vohid.lifegym
 
+import java.time.LocalDate
+
 fun <T> List<T>.moved(from: Int, to: Int): List<T> =
     if (from !in indices || to !in indices) this else toMutableList().apply { add(to, removeAt(from)) }
 
@@ -18,3 +20,20 @@ fun Data.renameExercise(old: String, new: String): Data {
 }
 
 fun Data.isTaken(name: String) = plan.any { name in it.exercises } || sets.any { it.exercise == name }
+
+/** [date] kuni [day] uchun ko‘rsatiladigan mashqlar. */
+fun Data.exercisesFor(day: Int, date: String): List<String> {
+    val base = plan[day].exercises
+    val own = todayPlan
+    return if (own != null && own.date == date && own.base == base && day == weekdayOf(date)) own.exercises else base
+}
+
+fun weekdayOf(date: String) = LocalDate.parse(date).dayOfWeek.value - 1
+
+fun Data.saveForToday(date: String, list: List<String>): Data {
+    val base = plan[weekdayOf(date)].exercises
+    return copy(todayPlan = if (list == base) null else TodayPlan(date, base, list))
+}
+
+fun Data.saveForWeek(day: Int, list: List<String>): Data =
+    copy(plan = plan.mapIndexed { i, x -> if (i == day) x.copy(exercises = list) else x }, todayPlan = todayPlan?.takeUnless { weekdayOf(it.date) == day })

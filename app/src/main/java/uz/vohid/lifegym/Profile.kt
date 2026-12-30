@@ -82,7 +82,7 @@ fun ProfileScreen(store: Store, onBody: () -> Unit, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun RoundButton(icon: Int, label: String, color: Color, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
+fun RoundButton(icon: Int, label: String, color: Color, tint: Color, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
     modifier.semantics { contentDescription = label }.tap(onClick).size(48.dp).clip(CircleShape).background(color),
     contentAlignment = Alignment.Center,
 ) { Icon(painterResource(icon), contentDescription = null, tint = tint) }

@@ -32,6 +32,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -49,40 +53,175 @@ fun todayIndex() = LocalDate.now().dayOfWeek.value - 1
 val dayLabels = listOf("Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya")
 
 @Composable
-private fun Stat(value: String, label: String) = Column {
-    Text(value, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-    Text(label, color = Muted, fontSize = 13.sp)
-}
-
-@Composable
 fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String) -> Unit) {
     val data = store.data
     val now = LocalDate.now()
+    val date = today()
     val monday = now.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
-    val todaySets = data.sets.filter { it.date == today() }
+    val todaySets = data.sets.filter { it.date == date }
     val week = data.sets.filter { it.date >= monday }
-    val plan = data.plan[day]
-    val done = plan.exercises.count { name -> todaySets.any { it.exercise == name } }
-    val next = plan.exercises.firstOrNull { name -> todaySets.none { it.exercise == name } } ?: plan.exercises.firstOrNull()
+    val list = data.exercisesFor(day, date)
+    val done = list.count { name -> todaySets.any { it.exercise == name } }
+    val next = list.firstOrNull { name -> todaySets.none { it.exercise == name } }
 
-    Screen(bottom = { if (next != null) BigButton(if (todaySets.isEmpty()) "Boshlash" else "Davom etish") { onExercise(next) } }) {
-        Title("${weekdays[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${months[now.monthValue - 1].lowercase()}", plan.name)
-        Segmented(dayLabels, day, todayIndex(), week.map { LocalDate.parse(it.date).dayOfWeek.value - 1 }.toSet(), onDay)
+    // Tahrirlanayotgan ro‘yxat (qatorma-qator); null – oddiy ko‘rinish.
+    var draftText by rememberSaveable(day) { mutableStateOf<String?>(null) }
+    var asking by rememberSaveable(day) { mutableStateOf(false) }
+    var adding by rememberSaveable(day) { mutableStateOf(false) }
+    var newName by rememberSaveable(day) { mutableStateOf("") }
+    var needsMuscle by rememberSaveable(day) { mutableStateOf("") }
+    val draft = draftText?.split("\n")?.filter { it.isNotEmpty() }
+    fun setDraft(x: List<String>) { draftText = x.joinToString("\n") }
+    fun finish() { asking = false; draftText = null }
+
+    BackHandler(draft != null) { finish() }
+
+    Screen(bottom = {
+        if (draft != null) BigButton("+ Mashq qo‘shish") { newName = ""; adding = true }
+        else (next ?: list.firstOrNull())?.let { name ->
+            BigButton("${if (todaySets.isEmpty()) "Boshlash" else "Davom etish"} · $name") { onExercise(name) }
+        }
+    }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).padding(end = 12.dp)) {
+                Title(
+                    if (draft != null) "Tahrirlash · ${weekdays[day]}" else "${weekdays[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${months[now.monthValue - 1].lowercase()}",
+                    data.plan[day].name,
+                )
+            }
+            if (draft == null) RoundButton(R.drawable.ic_edit, "Mashqlarni tahrirlash", Surface, Ink, { setDraft(list) })
+            else RoundButton(R.drawable.ic_check, "Tayyor", Ink, OnInk, { if (draft == list) finish() else asking = true })
+        }
+
+        if (draft == null) {
+            if (list.isNotEmpty()) Column {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("$done / ${list.size} mashq", color = Muted, fontSize = 13.sp)
+                    Text("${todaySets.size} set", color = Muted, fontSize = 13.sp)
+                }
+                val part by animateFloatAsState(done.toFloat() / list.size, label = "done")
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Sep)) {
+                    Box(Modifier.fillMaxWidth(part).height(6.dp).clip(CircleShape).background(Ink))
+                }
+            }
+            Segmented(dayLabels, day, todayIndex(), week.map { weekdayOf(it.date) }.toSet(), onDay)
+        }
+
         Group {
-            if (plan.exercises.isEmpty()) Line("Dam olish kuni. Mashqni rejadan qo‘shsa bo‘ladi.")
-            plan.exercises.forEachIndexed { i, name ->
+            val shown = draft ?: list
+            if (shown.isEmpty()) Line(if (draft == null) "Dam olish kuni. Mashq qo‘shish uchun qalamni bosing." else "Hali mashq yo‘q")
+            shown.forEachIndexed { i, name ->
                 if (i > 0) Divider()
-                val n = todaySets.count { it.exercise == name }
-                Line(name, if (n == 0) "›" else "$n set ✓") { onExercise(name) }
+                if (draft == null) {
+                    val sets = todaySets.count { it.exercise == name }
+                    ExerciseRow(name, sets, lastBest(data.sets, name, date), name == next) { onExercise(name) }
+                } else {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, Modifier.weight(1f).padding(end = 8.dp, top = 8.dp, bottom = 8.dp))
+                        SmallButton(R.drawable.ic_up, "$name: yuqoriga", if (i > 0) Ink else Muted.copy(alpha = .35f)) { setDraft(draft.moved(i, i - 1)) }
+                        SmallButton(R.drawable.ic_down, "$name: pastga", if (i < draft.lastIndex) Ink else Muted.copy(alpha = .35f)) { setDraft(draft.moved(i, i + 1)) }
+                        SmallButton(R.drawable.ic_trash, "$name: o‘chirish", Red) { setDraft(draft - name) }
+                    }
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat("${todaySets.size}", "bugungi set")
-            Stat("$done/${plan.exercises.size}", "mashq")
-            Stat("${week.map { it.date }.distinct().size}/${data.weeklyGoal}", "hafta, kun")
-        }
-        Group { Line("Haftalik hajm", "${num(week.sumOf { it.weight * it.reps })} kg") }
     }
+
+    if (draft != null && asking) Sheet({ asking = false }) {
+        Column {
+            Text("O‘zgarishni saqlaymizmi?", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("${data.plan[day].name} · ${weekdays[day].lowercase()}", color = Muted, fontSize = 13.sp)
+        }
+        if (day == todayIndex()) {
+            Choice("Faqat bugunga", "Keyingi ${weekdays[day].lowercase()} avvalgidek", Ink, OnInk) {
+                store.update { it.saveForToday(date, draft) }
+                finish()
+            }
+        }
+        Choice("Har ${weekdays[day].lowercase()}ga", "Reja yangilanadi", Surface, Ink) {
+            store.update { it.saveForWeek(day, draft) }
+            finish()
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextLink("Bekor qilish", Red) { finish() } }
+    }
+
+    if (draft != null && adding) Sheet({ adding = false }) {
+        val name = newName.trim()
+        val taken = draft.any { it.equals(name, ignoreCase = true) }
+        Text("Yangi mashq", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Group {
+            Field("Nomi", newName, hint = "masalan, Gantel jimi", note = if (taken) "Ro‘yxatda bor" else "", error = true) { newName = it.take(40) }
+        }
+        BigButton("Qo‘shish") {
+            if (name.isNotEmpty() && !taken) {
+                setDraft(draft + name)
+                adding = false
+                if (musclesOf(name, data.muscles).isEmpty()) needsMuscle = name
+            }
+        }
+    }
+
+    if (needsMuscle.isNotEmpty()) Sheet({ needsMuscle = "" }) {
+        Text("$needsMuscle: qaysi mushak?", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Group {
+            Muscle.entries.forEachIndexed { i, muscle ->
+                if (i > 0) Divider()
+                Line(muscle.title) {
+                    val exercise = needsMuscle
+                    store.update { it.copy(muscles = it.muscles + (exercise to muscle.name)) }
+                    needsMuscle = ""
+                }
+            }
+        }
+    }
+}
+
+/** Oldingi mashg‘ulotdagi eng og‘ir set. */
+fun lastBest(sets: List<SetLog>, exercise: String, date: String): SetLog? {
+    val before = sets.filter { it.exercise == exercise && it.date < date }
+    val day = before.maxOfOrNull { it.date } ?: return null
+    return before.filter { it.date == day }.maxWith(compareBy<SetLog>({ it.weight }, { it.reps }))
+}
+
+@Composable
+private fun ExerciseRow(name: String, sets: Int, last: SetLog?, next: Boolean, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().tap(onClick).heightIn(min = 60.dp).padding(vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    val done = sets > 0
+    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        Text(name, color = if (done) Muted else Ink, fontWeight = if (next) FontWeight.SemiBold else FontWeight.Normal)
+        val info = when {
+            done -> "Bugun: $sets set"
+            last != null -> "Oxirgi: ${num(last.weight)} kg × ${last.reps}"
+            else -> "Hali yozilmagan"
+        }
+        Text(info, color = Muted, fontSize = 12.sp)
+    }
+    Box(
+        Modifier.size(26.dp).clip(CircleShape).background(if (done) Sep else Color.Transparent)
+            .border(if (next) 2.dp else 1.5.dp, if (done) Color.Transparent else if (next) Ink else Sep, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { if (done) Text("✓", color = Ink, fontSize = 13.sp) }
+}
+
+@Composable
+private fun SmallButton(icon: Int, label: String, tint: Color, onClick: () -> Unit) = Box(
+    Modifier.semantics { contentDescription = label }.tap(onClick).size(44.dp),
+    contentAlignment = Alignment.Center,
+) {
+    Box(Modifier.size(36.dp).clip(CircleShape).background(Bg), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp), tint = tint)
+    }
+}
+
+@Composable
+private fun Choice(title: String, note: String, color: Color, content: Color, onClick: () -> Unit) = Column(
+    Modifier.fillMaxWidth().tap(onClick).clip(CircleShape).background(color).padding(vertical = 10.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Text(title, color = content, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Text(note, color = content.copy(alpha = .65f), fontSize = 12.sp)
 }
 
 @Composable
@@ -115,7 +254,7 @@ fun String.toNumber() = replace(',', '.').toDoubleOrNull()
 @Composable
 fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String) -> Unit, onDone: () -> Unit) {
     val data = store.data
-    val list = data.plan[day].exercises
+    val list = data.exercisesFor(day, today())
     val mine = data.sets.filter { it.exercise == exercise }
     val todayMine = mine.filter { it.date == today() }
     val previous = mine.filter { it.date < today() }.maxByOrNull { it.date }
@@ -295,6 +434,8 @@ fun ProgressScreen(store: Store, onStart: () -> Unit) {
             val volume = byDay.map { day -> day.sumOf { it.weight * it.reps } }
             BigNumber("Eng yuqori vazn", top.maxOrNull()?.let { "${num(it)} kg" } ?: "—", top)
             BigNumber("Oxirgi hajm", volume.lastOrNull()?.let { "${num(it)} kg" } ?: "—", volume)
+            val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
+            Group { Line("Haftalik hajm", "${num(sets.filter { it.date >= monday }.sumOf { it.weight * it.reps })} kg") }
             Caption("Rekordlar")
             Group {
                 names.forEachIndexed { i, n ->
