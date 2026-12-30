@@ -38,20 +38,15 @@ import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 
 private val months = listOf("Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr")
-private val weekdays = listOf("Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba")
+val weekdays = listOf("Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba")
 
 fun pretty(date: String): String = LocalDate.parse(date).let { "${it.dayOfMonth}-${months[it.monthValue - 1].lowercase()} ${it.year}" }
 fun today() = LocalDate.now().toString()
 
-/** Bugun boshlangan kun, bo‘lmasa oxirgi mashqdan keyingisi. */
-fun suggestedDay(data: Data): Int {
-    val last = data.sets.maxByOrNull { it.date } ?: return 0
-    val index = data.plan.indexOfFirst { last.exercise in it.exercises }
-    if (index < 0) return 0
-    return if (last.date == today()) index else (index + 1) % data.plan.size
-}
+/** Reja hafta kunlariga bog‘langan: 0 – Dushanba. */
+fun todayIndex() = LocalDate.now().dayOfWeek.value - 1
 
-fun dayLabels(count: Int) = List(count) { if (count > 4) "${it + 1}" else "${it + 1}-kun" }
+val dayLabels = listOf("Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya")
 
 @Composable
 private fun Stat(value: String, label: String) = Column {
@@ -72,9 +67,9 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
 
     Screen(bottom = { if (next != null) BigButton(if (todaySets.isEmpty()) "Boshlash" else "Davom etish") { onExercise(next) } }) {
         Title("${weekdays[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${months[now.monthValue - 1].lowercase()}", plan.name)
-        Segmented(dayLabels(data.plan.size), day, onDay)
+        Segmented(dayLabels, day, onDay)
         Group {
-            if (plan.exercises.isEmpty()) Line("Mashq yo‘q. Profil sozlamalarida qo‘shing.")
+            if (plan.exercises.isEmpty()) Line("Dam olish kuni. Mashqni rejadan qo‘shsa bo‘ladi.")
             plan.exercises.forEachIndexed { i, name ->
                 if (i > 0) Divider()
                 val n = todaySets.count { it.exercise == name }

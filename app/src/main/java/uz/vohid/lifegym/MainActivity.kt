@@ -87,7 +87,7 @@ private fun App(store: Store) {
     BackHandler(screen != "") { screen = if (screen == "plan") "settings" else "" }
 
     val holder = rememberSaveableStateHolder()
-    val selectedDay = if (day in store.data.plan.indices) day else suggestedDay(store.data)
+    val selectedDay = if (day in store.data.plan.indices) day else todayIndex()
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp)) {
         AnimatedContent(

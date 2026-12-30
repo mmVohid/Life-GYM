@@ -21,7 +21,7 @@ data class Data(
     val measures: List<Measure> = emptyList(),
     val plan: List<Day> = defaultPlan,
     val restSeconds: Int = 90,
-    val weeklyGoal: Int = 4,
+    val weeklyGoal: Int = 6,
     val sound: Boolean = true,
     val vibrate: Boolean = true,
     val height: Int = 0,
@@ -40,7 +40,13 @@ val defaultPlan = listOf(
     Day("Orqa va biceps", listOf("Turnik", "Shtanga tortish", "Blok tortish", "Biceps shtanga", "Molot")),
     Day("Oyoq", listOf("O‘tirib turish", "Oyoq pressi", "Oyoq bukish", "Oyoq yozish", "Boldir")),
     Day("Yelka va press", listOf("Armiya jimi", "Yonga ko‘tarish", "Orqa delta", "Shrag", "Press")),
+    Day("Ko‘krak va orqa", listOf("Jim (yotib)", "Turnik", "Qiya jim", "Shtanga tortish", "Blok tortish")),
+    Day("Qo‘l va press", listOf("Biceps shtanga", "Fransuz jimi", "Molot", "Brusya", "Press")),
+    Day("Dam olish", emptyList()),
 )
+
+/** Reja Dushanbadan Yakshanbagacha; eski qisqa rejaga yetishmagan kunlar qo‘shiladi. */
+fun List<Day>.toWeek(): List<Day> = if (size >= defaultPlan.size) take(defaultPlan.size) else this + defaultPlan.drop(size)
 
 fun Data.toJson(): String = JSONObject()
     .put("version", 1)
@@ -77,9 +83,10 @@ fun parseData(text: String): Data {
         plan = o.getJSONArray("plan").map { d ->
             val e = d.getJSONArray("e")
             Day(d.getString("n"), (0 until e.length()).map { e.getString(it) })
-        }.also { require(it.isNotEmpty()) },
+        }.also { require(it.isNotEmpty()) }.toWeek(),
         restSeconds = o.getInt("rest"),
-        weeklyGoal = o.getInt("goal"),
+        // Eski 4 kunlik rejadagi standart maqsad 6 kunga ko‘tariladi.
+        weeklyGoal = o.getInt("goal").let { if (it == 4 && o.getJSONArray("plan").length() < 7) 6 else it },
         sound = o.getBoolean("sound"),
         vibrate = o.getBoolean("vibrate"),
         // Eski nusxalarda bu maydonlar yo‘q.

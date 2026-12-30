@@ -1,7 +1,5 @@
 package uz.vohid.lifegym
 
-const val MAX_DAYS = 7
-
 fun <T> List<T>.moved(from: Int, to: Int): List<T> =
     if (from !in indices || to !in indices) this else toMutableList().apply { add(to, removeAt(from)) }
 

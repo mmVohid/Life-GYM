@@ -65,7 +65,7 @@ fun SettingsScreen(store: Store, onPlan: () -> Unit, onBack: () -> Unit) {
         }
         Caption("Mashg‘ulot")
         Group {
-            Line("Mashg‘ulot rejasi", "${data.plan.size} kun ›", onClick = onPlan)
+            Line("Mashg‘ulot rejasi", "${data.plan.count { it.exercises.isNotEmpty() }} kun ›", onClick = onPlan)
             Divider()
             StepperRow("Dam olish", "${data.restSeconds} s",
                 { store.update { it.copy(restSeconds = (it.restSeconds - 15).coerceAtLeast(15)) } },
@@ -103,12 +103,12 @@ fun SettingsScreen(store: Store, onPlan: () -> Unit, onBack: () -> Unit) {
 private fun SheetHeading(text: String) =
     Text(text, Modifier.fillMaxWidth(), fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
 
-private enum class Panel { NONE, MENU, RENAME, MUSCLE, ADD, DAY, DELETE_DAY }
+private enum class Panel { NONE, MENU, RENAME, MUSCLE, ADD, DAY }
 
 @Composable
 fun PlanScreen(store: Store, onBack: () -> Unit) {
     val data = store.data
-    var editDay by rememberSaveable { mutableIntStateOf(0) }
+    var editDay by rememberSaveable { mutableIntStateOf(todayIndex()) }
     var panel by rememberSaveable { mutableStateOf(Panel.NONE) }
     var selected by rememberSaveable { mutableStateOf("") }
     var text by rememberSaveable { mutableStateOf("") }
@@ -122,7 +122,7 @@ fun PlanScreen(store: Store, onBack: () -> Unit) {
     Screen(bottom = { BigButton("+ Mashq qo‘shish") { text = ""; panel = Panel.ADD } }) {
         TextLink("‹ Orqaga") { onBack() }
         Title("", "Reja")
-        Segmented(dayLabels(data.plan.size), index) { editDay = it }
+        Segmented(dayLabels, index) { editDay = it }
         Row(Modifier.fillMaxWidth().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(day.name, Modifier.weight(1f).padding(end = 12.dp), color = Muted, fontSize = 13.sp)
             TextLink("Kunni tahrirlash", Ink, 13) { text = day.name; panel = Panel.DAY }
@@ -200,28 +200,12 @@ fun PlanScreen(store: Store, onBack: () -> Unit) {
                 }
             }
             Panel.DAY -> {
-                SheetHeading("${index + 1}-kun")
+                SheetHeading(weekdays[index])
                 Group { Field("Nomi", text) { text = it.take(30) } }
                 BigButton("Saqlash") {
                     val name = text.trim()
                     if (name.isNotEmpty()) { changeDay { it.copy(name = name) }; close() }
                 }
-                if (data.plan.size < MAX_DAYS) BigButton("Yangi kun qo‘shish", Surface, Ink) {
-                    editDay = data.plan.size
-                    store.update { it.copy(plan = it.plan + Day("${it.plan.size + 1}-kun mashqi", emptyList())) }
-                    close()
-                }
-                if (data.plan.size > 1) BigButton("Kunni o‘chirish", Surface, Red) { panel = Panel.DELETE_DAY }
-            }
-            Panel.DELETE_DAY -> {
-                SheetHeading("Kun o‘chirilsinmi?")
-                Text("“${day.name}” rejadan o‘chadi. Yozilgan natijalar saqlanib qoladi.", color = Muted)
-                BigButton("O‘chirish", Red) {
-                    store.update { it.copy(plan = it.plan.filterIndexed { i, _ -> i != index }) }
-                    editDay = (index - 1).coerceAtLeast(0)
-                    close()
-                }
-                BigButton("Bekor qilish", Surface, Ink) { close() }
             }
             Panel.NONE -> Unit
         }

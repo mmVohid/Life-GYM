@@ -8,6 +8,15 @@ import org.junit.Test
 class PlanTest {
     private val data = Data(sets = listOf(SetLog("2026-12-29", "Jim (yotib)", 40.0, 10)))
 
+    @Test fun shortPlanBecomesFullWeek() {
+        val own = listOf(Day("Meniki", listOf("Turnik")))
+        val week = own.toWeek()
+        assertEquals(7, week.size)
+        assertEquals("Meniki", week.first().name)
+        assertTrue(week.last().exercises.isEmpty())
+        assertEquals(week, week.toWeek())
+    }
+
     @Test fun move() {
         assertEquals(listOf("b", "a", "c"), listOf("a", "b", "c").moved(1, 0))
         assertEquals(listOf("a", "b"), listOf("a", "b").moved(0, -1))
