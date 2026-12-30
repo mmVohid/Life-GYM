@@ -178,9 +178,23 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
             Text("$removingName o‘chirilsinmi?", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text("Mashq tarixi saqlanib qoladi.", color = Muted, fontSize = 13.sp)
         }
-        BigButton("O‘chirish", Red, if (darkTheme) Color.Black else Color.White) {
-            setDraft(draft - removingName)
-            removingName = ""
+        // Shoshib bosilmasin: tugma 5 soniyadan keyin ochiladi.
+        var wait by remember(removingName) { mutableIntStateOf(5) }
+        LaunchedEffect(removingName) {
+            while (wait > 0) {
+                delay(1000)
+                wait--
+            }
+        }
+        BigButton(
+            if (wait > 0) "O‘chirish · $wait" else "O‘chirish",
+            if (wait > 0) Red.copy(alpha = .35f) else Red,
+            if (darkTheme) Color.Black else Color.White,
+        ) {
+            if (wait == 0) {
+                setDraft(draft - removingName)
+                removingName = ""
+            }
         }
         BigButton("Bekor qilish", Sep, Ink) { removingName = "" }
     }
