@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.graphics.Brush
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -337,7 +338,17 @@ fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String)
 
     val position = list.indexOf(exercise)
     Screen(bottom = {
-        Row(Modifier.fillMaxWidth().padding(bottom = 40.dp)) {
+        // Shisha karta: yarim shaffof qatlam va tepasi yorug‘ ingichka hoshiya.
+        val glass = RoundedCornerShape(28.dp)
+        val fill = if (darkTheme) listOf(Color.White.copy(alpha = .14f), Color.White.copy(alpha = .05f))
+            else listOf(Color.White.copy(alpha = .95f), Color.White.copy(alpha = .55f))
+        val edge = if (darkTheme) listOf(Color.White.copy(alpha = .38f), Color.White.copy(alpha = .07f))
+            else listOf(Color.White, Color.Black.copy(alpha = .10f))
+        Row(
+            Modifier.padding(top = 8.dp, bottom = 20.dp).fillMaxWidth().clip(glass)
+                .background(Brush.verticalGradient(fill)).border(1.dp, Brush.verticalGradient(edge), glass)
+                .padding(vertical = 10.dp),
+        ) {
             Wheel("kg", weight, 2.5, 0.0, true, Modifier.weight(1f)) { weight = it }
             Wheel("marta", reps, 1.0, 1.0, false, Modifier.weight(1f)) { reps = it }
         }
