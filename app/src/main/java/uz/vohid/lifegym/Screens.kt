@@ -284,7 +284,18 @@ private fun Wheel(
             cursorBrush = SolidColor(Ink),
         )
         neighbor(-1)
-        Text(label, color = Muted, fontSize = 16.sp)
+        // Yozuv alohida kichik shisha kartada.
+        val tint = if (darkTheme) Color.White else Color.Black
+        Text(
+            label,
+            Modifier.padding(top = 8.dp).clip(CircleShape).background(tint.copy(alpha = if (darkTheme) .10f else .05f))
+                .border(
+                    1.dp, Brush.verticalGradient(listOf(tint.copy(alpha = if (darkTheme) .40f else .08f), tint.copy(alpha = if (darkTheme) .12f else .14f))),
+                    CircleShape,
+                )
+                .padding(horizontal = 18.dp, vertical = 3.dp),
+            fontSize = 16.sp,
+        )
     }
 }
 
@@ -340,9 +351,9 @@ fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String)
     Screen(bottom = {
         // Shisha karta: yarim shaffof qatlam va tepasi yorug‘ ingichka hoshiya.
         val glass = RoundedCornerShape(28.dp)
-        val fill = if (darkTheme) listOf(Color.White.copy(alpha = .14f), Color.White.copy(alpha = .05f))
+        val fill = if (darkTheme) listOf(Color.White.copy(alpha = .08f), Color.White.copy(alpha = .06f))
             else listOf(Color.White.copy(alpha = .95f), Color.White.copy(alpha = .55f))
-        val edge = if (darkTheme) listOf(Color.White.copy(alpha = .38f), Color.White.copy(alpha = .07f))
+        val edge = if (darkTheme) listOf(Color.White.copy(alpha = .45f), Color.White.copy(alpha = .16f))
             else listOf(Color.White, Color.Black.copy(alpha = .10f))
         Row(
             Modifier.padding(top = 8.dp, bottom = 20.dp).fillMaxWidth().clip(glass)
