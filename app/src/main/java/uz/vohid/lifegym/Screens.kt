@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextOverflow
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -390,15 +391,36 @@ fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String)
                 color = OnInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             )
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (position >= 0 && position < list.lastIndex) {
-                TextLink("Keyingi mashq: ${list[position + 1]} ›", size = 13) { onExercise(list[position + 1]) }
-            } else TextLink("Tugatish", size = 13, onClick = onDone)
+        val next = list.getOrNull(position + 1).takeIf { position >= 0 }
+        Box(
+            Modifier.fillMaxWidth().tap { if (next != null) onExercise(next) else onDone() }
+                .height(52.dp).clip(CircleShape).background(Surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (next != null) "Keyingi mashq: $next ›" else "Tugatish",
+                Modifier.padding(horizontal = 20.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextLink("‹ Orqaga", size = 13) { onDone() }
-            if (position >= 0) Text("${position + 1} / ${list.size}", color = Muted, fontSize = 13.sp)
+            Box(
+                Modifier.tap(onDone).height(48.dp).clip(CircleShape).background(Surface).padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("‹ Orqaga", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            // Dumaloq shisha ichida tartib raqami.
+            if (position >= 0) {
+                val tint = if (darkTheme) Color.White else Color.Black
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(tint.copy(alpha = if (darkTheme) .08f else .04f))
+                        .border(
+                            1.dp, Brush.verticalGradient(listOf(tint.copy(alpha = if (darkTheme) .45f else .08f), tint.copy(alpha = if (darkTheme) .16f else .14f))),
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) { Text("${position + 1} / ${list.size}", fontSize = 13.sp) }
+            }
         }
         Column {
             Text(exercise, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
