@@ -57,4 +57,16 @@ class PlanTest {
         assertFalse(Metric.BICEPS.isWrong("38,5"))
         assertFalse(Metric.SON.isWrong(""))
     }
+
+    @Test
+    fun sessionsAreGroupedByDayInOrder() {
+        val sets = listOf(
+            SetLog("2026-12-30", "Jim", 60.0, 8), SetLog("2026-12-23", "Jim", 50.0, 10),
+            SetLog("2026-12-30", "Jim", 55.0, 10), SetLog("2026-12-30", "Tortish", 90.0, 5),
+        )
+        assertEquals(
+            listOf(Session("2026-12-23", 50.0, 500.0), Session("2026-12-30", 60.0, 1030.0)),
+            sessions(sets, "Jim"),
+        )
+    }
 }

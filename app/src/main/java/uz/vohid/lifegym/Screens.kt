@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlin.math.abs
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.zIndex
@@ -63,7 +65,6 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.TemporalAdjusters
 
 private val months = listOf("Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr")
 val weekdays = listOf("Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba")
@@ -663,22 +664,33 @@ fun CalendarScreen(store: Store) {
     }
 }
 
+/** Bitta mashg‘ulot natijasi: eng og‘ir set va umumiy hajm. */
+data class Session(val date: String, val top: Double, val volume: Double)
+
+/** Mashqning mashg‘ulotlari, eskisidan yangisiga. */
+fun sessions(sets: List<SetLog>, exercise: String): List<Session> =
+    sets.filter { it.exercise == exercise }.groupBy { it.date }.toSortedMap()
+        .map { (date, day) -> Session(date, day.maxOf { it.weight }, day.sumOf { it.weight * it.reps }) }
+
+private const val BARS = 6
+
+private fun shortDate(date: String) = LocalDate.parse(date).let { "${it.dayOfMonth}-${months[it.monthValue - 1].take(3).lowercase()}" }
+
 @Composable
-private fun BigNumber(label: String, value: String, points: List<Double>) = Group {
-    Column(Modifier.padding(top = 16.dp, bottom = 4.dp)) {
+private fun Stat(label: String, value: String, modifier: Modifier) =
+    Column(modifier.clip(RoundedCornerShape(24.dp)).background(Surface).padding(horizontal = 20.dp, vertical = 16.dp)) {
         Text(label, color = Muted, fontSize = 13.sp)
-        Text(value, fontSize = 44.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (-1).sp)
-        Chart(points)
+        Text(value, fontSize = 24.sp, maxLines = 1)
     }
-}
 
 @Composable
 fun ProgressScreen(store: Store, onStart: () -> Unit) {
     val sets = store.data.sets
     val names = sets.map { it.exercise }.distinct()
     var chosen by rememberSaveable { mutableStateOf("") }
-    var period by rememberSaveable { mutableIntStateOf(0) }
-    var menu by remember { mutableStateOf(false) }
+    var metric by rememberSaveable { mutableIntStateOf(0) }
+    // Bo‘sh – eng oxirgi mashg‘ulot.
+    var picked by rememberSaveable { mutableStateOf("") }
     val name = if (chosen in names) chosen else names.firstOrNull()
 
     Screen {
@@ -687,30 +699,59 @@ fun ProgressScreen(store: Store, onStart: () -> Unit) {
             Group { Line("Hali yozuv yo‘q. Birinchi setni saqlang.") }
             BigButton("Birinchi mashqni boshlash", onClick = onStart)
         } else {
-            Group { Line(name, "O‘zgartirish ›") { menu = true } }
-            Segmented(listOf("1 oy", "3 oy", "1 yil"), period) { period = it }
-            val from = LocalDate.now().minusMonths(listOf(1L, 3L, 12L)[period]).toString()
-            val byDay = sets.filter { it.exercise == name && it.date >= from }.groupBy { it.date }.toSortedMap().values
-            val top = byDay.map { day -> day.maxOf { it.weight } }
-            val volume = byDay.map { day -> day.sumOf { it.weight * it.reps } }
-            BigNumber("Eng yuqori vazn", top.maxOrNull()?.let { "${num(it)} kg" } ?: "—", top)
-            BigNumber("Oxirgi hajm", volume.lastOrNull()?.let { "${num(it)} kg" } ?: "—", volume)
-            val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
-            Group { Line("Haftalik hajm", "${num(sets.filter { it.date >= monday }.sumOf { it.weight * it.reps })} kg") }
-            Caption("Rekordlar")
-            Group {
-                names.forEachIndexed { i, n ->
-                    if (i > 0) Divider()
-                    Line(n, "${num(sets.filter { it.exercise == n }.maxOf { it.weight })} kg")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                names.forEach { item ->
+                    Box(
+                        Modifier.tap { chosen = item; picked = "" }.height(40.dp).clip(CircleShape)
+                            .background(if (item == name) Ink else Surface).padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(item, color = if (item == name) OnInk else Muted, fontSize = 14.sp) }
                 }
             }
-        }
-    }
-    if (menu) Sheet({ menu = false }) {
-        Group {
-            names.forEachIndexed { i, n ->
-                if (i > 0) Divider()
-                Line(n, if (n == name) "✓" else "", Ink) { chosen = n; menu = false }
+            val all = sessions(sets, name)
+            val shown = all.takeLast(BARS)
+            val values = shown.map { if (metric == 0) it.top else it.volume }
+            val index = shown.indexOfFirst { it.date == picked }.takeIf { it >= 0 } ?: shown.lastIndex
+            val max = values.max().takeIf { it > 0 } ?: 1.0
+            Group {
+                Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text("${num(values[index])} kg", Modifier.weight(1f), fontSize = 44.sp, fontWeight = FontWeight.ExtraLight)
+                            Text(shortDate(shown[index].date), Modifier.padding(bottom = 10.dp), color = Muted, fontSize = 13.sp)
+                        }
+                        Text(if (metric == 0) "Eng og‘ir set" else "Umumiy hajm", color = Muted, fontSize = 13.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(BARS) { i ->
+                            val session = shown.getOrNull(i)
+                            val height by animateFloatAsState(
+                                if (session == null) 6f else (values[i] / max * 120).toFloat().coerceAtLeast(6f),
+                                tween(300), label = "bar",
+                            )
+                            val press = if (session == null) Modifier else Modifier.tap { picked = session.date }
+                                .semantics { contentDescription = "${shortDate(session.date)}: ${num(values[i])} kg" }
+                            Box(Modifier.weight(1f).fillMaxHeight().then(press), contentAlignment = Alignment.BottomCenter) {
+                                Box(
+                                    Modifier.widthIn(max = 26.dp).fillMaxWidth().height(height.dp).clip(RoundedCornerShape(8.dp))
+                                        .background(if (session == null) Sep.copy(alpha = .5f) else if (i == index) Ink else Sep),
+                                )
+                            }
+                        }
+                    }
+                    Segmented(listOf("Vazn", "Hajm"), metric) { metric = it }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Stat("Rekord", "${num(all.maxOf { it.top })} kg", Modifier.weight(1f))
+                Stat("O‘sish", if (shown.size > 1) "${signed(shown.last().top - shown.first().top)} kg" else "—", Modifier.weight(1f))
+            }
+            Caption("Tarix")
+            Group {
+                all.takeLast(3).reversed().forEachIndexed { i, session ->
+                    if (i > 0) Divider()
+                    Line(shortDate(session.date), "${num(session.top)} kg · ${num(session.volume)} kg hajm")
+                }
             }
         }
     }

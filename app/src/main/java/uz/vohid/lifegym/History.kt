@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import kotlin.math.abs
 
-private fun signed(diff: Double): String {
+fun signed(diff: Double): String {
     val v = Math.round(diff * 10) / 10.0
     return if (v == 0.0) "0" else (if (v > 0) "+" else "−") + num(abs(v))
 }
