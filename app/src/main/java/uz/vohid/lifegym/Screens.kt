@@ -283,7 +283,7 @@ private fun Wheel(
             cursorBrush = SolidColor(Ink),
         )
         neighbor(-1)
-        Text(label, color = Muted, fontSize = 12.sp)
+        Text(label, color = Muted, fontSize = 16.sp)
     }
 }
 
