@@ -46,6 +46,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlin.math.abs
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -83,6 +87,15 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
     val draft = draftText?.split("\n")?.filter { it.isNotEmpty() }
     fun setDraft(x: List<String>) { draftText = x.joinToString("\n") }
     fun finish() { asking = false; draftText = null }
+    var removingName by rememberSaveable(day) { mutableStateOf("") }
+    // Surish paytida eng so‘nggi ro‘yxat o‘qiladi.
+    fun moveBy(name: String, step: Int): Boolean {
+        val items = draftText?.split("\n")?.filter { it.isNotEmpty() } ?: return false
+        val from = items.indexOf(name)
+        if (from < 0 || from + step !in items.indices) return false
+        setDraft(items.moved(from, from + step))
+        return true
+    }
 
     BackHandler(draft != null) { finish() }
 
@@ -142,12 +155,8 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
                         val sets = todaySets.count { it.exercise == name }
                         ExerciseRow(name, sets, lastBest(data.sets, name, date), name == next) { onExercise(name) }
                     } else {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(name, Modifier.weight(1f).padding(end = 8.dp, top = 8.dp, bottom = 8.dp))
-                            SmallButton(R.drawable.ic_up, "$name: yuqoriga", if (i > 0) Ink else Muted.copy(alpha = .35f)) { setDraft(draft.moved(i, i - 1)) }
-                            SmallButton(R.drawable.ic_down, "$name: pastga", if (i < draft.lastIndex) Ink else Muted.copy(alpha = .35f)) { setDraft(draft.moved(i, i + 1)) }
-                            SmallButton(R.drawable.ic_trash, "$name: o‘chirish", Red) { setDraft(draft - name) }
-                        }
+                        key(name) {
+                        DragRow(name, onMove = { step -> moveBy(name, step) }) { removingName = name }
                     }
                 }
             }
@@ -170,6 +179,18 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
             finish()
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextLink("Bekor qilish", Red) { finish() } }
+    }
+
+    if (draft != null && removingName.isNotEmpty()) Sheet({ removingName = "" }) {
+        Column {
+            Text("$removingName o‘chirilsinmi?", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("Mashq tarixi saqlanib qoladi.", color = Muted, fontSize = 13.sp)
+        }
+        BigButton("O‘chirish", Red, if (darkTheme) Color.Black else Color.White) {
+            setDraft(draft - removingName)
+            removingName = ""
+        }
+        BigButton("Bekor qilish", Sep, Ink) { removingName = "" }
     }
 
     if (draft != null && adding) Sheet({ adding = false }) {
@@ -232,13 +253,51 @@ private fun ExerciseRow(name: String, sets: Int, last: SetLog?, next: Boolean, o
     ) { if (done) Text("✓", color = Ink, fontSize = 13.sp) }
 }
 
+/** Tahrirlash qatori: dastakni ushlab suriladi, minus o‘chirishni so‘raydi. */
 @Composable
-private fun SmallButton(icon: Int, label: String, tint: Color, onClick: () -> Unit) = Box(
-    Modifier.semantics { contentDescription = label }.tap(onClick).size(44.dp),
-    contentAlignment = Alignment.Center,
-) {
-    Box(Modifier.size(36.dp).clip(CircleShape).background(Bg), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp), tint = tint)
+private fun DragRow(name: String, onMove: (Int) -> Boolean, onRemove: () -> Unit) {
+    var offset by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val move by rememberUpdatedState(onMove)
+    Row(
+        Modifier.fillMaxWidth().zIndex(if (dragging) 1f else 0f).graphicsLayer { translationY = offset }
+            .clip(RoundedCornerShape(14.dp)).background(if (dragging) Sep else Color.Transparent).height(60.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp)
+                .semantics {
+                    contentDescription = "$name: surish"
+                    customActions = listOf(
+                        CustomAccessibilityAction("Yuqoriga") { move(-1) },
+                        CustomAccessibilityAction("Pastga") { move(1) },
+                    )
+                }
+                .pointerInput(name) {
+                    fun stop() { offset = 0f; dragging = false }
+                    detectVerticalDragGestures(
+                        onDragStart = { dragging = true },
+                        onDragEnd = { stop() },
+                        onDragCancel = { stop() },
+                    ) { pointer, amount ->
+                        pointer.consume()
+                        offset += amount
+                        val row = 61.dp.toPx()
+                        if (offset > row / 2 && move(1)) offset -= row
+                        else if (offset < -row / 2 && move(-1)) offset += row
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_drag), contentDescription = null, tint = Muted) }
+        Text(name, Modifier.weight(1f).padding(horizontal = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Box(
+            Modifier.semantics { contentDescription = "$name: o‘chirish" }.tap(onRemove).size(44.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(24.dp).clip(CircleShape).background(Red), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(12.dp, 2.dp).background(if (darkTheme) Color.Black else Color.White))
+            }
+        }
     }
 }
 
