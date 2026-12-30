@@ -156,7 +156,8 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
                         ExerciseRow(name, sets, lastBest(data.sets, name, date), name == next) { onExercise(name) }
                     } else {
                         key(name) {
-                        DragRow(name, onMove = { step -> moveBy(name, step) }) { removingName = name }
+                            DragRow(name, onMove = { step -> moveBy(name, step) }) { removingName = name }
+                        }
                     }
                 }
             }
