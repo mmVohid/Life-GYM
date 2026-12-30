@@ -17,6 +17,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import kotlin.math.roundToInt
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -73,7 +82,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val tabs = listOf("Bugun", "Kalendar", "Progress", "Profil")
+private val tabs = listOf("Bosh", "Kalendar", "Progress", "Profil")
 
 @Composable
 private fun App(store: Store) {
@@ -122,7 +131,7 @@ private fun App(store: Store) {
 
 private val tabIcons = listOf(R.drawable.nav_home, R.drawable.nav_calendar, R.drawable.nav_progress, R.drawable.nav_body)
 
-/** Qora kapsulalar: chapda uch bo‘lim, o‘ngda Profil. Ikonkalar joyi o‘zgarmaydi. */
+/** Qora kapsulalar: chapda uch bo‘lim, o‘ngda Profil. Tanlanganining nomi o‘ng tomonda yoziladi. */
 @Composable
 private fun NavBar(current: Int, onSelect: (Int) -> Unit) = Row(
     Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
@@ -140,17 +149,36 @@ private fun Capsule(items: IntRange, current: Int, onSelect: (Int) -> Unit) = Ro
     items.forEach { i ->
         val name = tabs[i]
         val active = i == current
-        Column(
-            Modifier.semantics(mergeDescendants = true) { selected = active }
-                .tap { onSelect(i) }.size(64.dp, 52.dp).clip(CircleShape)
-                .background(if (active) Color.White else Color.Transparent),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+        val pill by animateColorAsState(if (active) Color.White else Color.Transparent, tween(300), label = "pill")
+        val color by animateColorAsState(if (active) Night else Color(0xFFAEAEB2), tween(300), label = "icon")
+        val gap by animateDpAsState(if (active) 8.dp else 0.dp, tween(200), label = "gap")
+        Row(
+            Modifier.semantics(mergeDescendants = true) { contentDescription = name; selected = active }
+                .tap { onSelect(i) }.height(52.dp).clip(CircleShape).background(pill).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val color = if (active) Night else Color(0xFFAEAEB2)
             Icon(painterResource(tabIcons[i]), contentDescription = null, tint = color)
-            Text(name, color = color, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+            TypedLabel(name, active, Modifier.padding(start = gap))
         }
+    }
+}
+
+/** Harflar qo‘lda yozilayotgandek birin-ketin ochiladi, yopilganda birga yig‘iladi. */
+@Composable
+private fun TypedLabel(text: String, shown: Boolean, modifier: Modifier) = Row(modifier.clearAndSetSemantics {}) {
+    text.forEachIndexed { i, letter ->
+        val part by animateFloatAsState(
+            if (shown) 1f else 0f,
+            if (shown) tween(260, delayMillis = 100 + i * 75, easing = LinearOutSlowInEasing) else tween(180),
+            label = "letter",
+        )
+        Text(
+            letter.toString(),
+            Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout((placeable.width * part).roundToInt(), placeable.height) { placeable.place(0, 0) }
+            }.graphicsLayer { alpha = part; clip = true },
+            color = Night, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+        )
     }
 }
