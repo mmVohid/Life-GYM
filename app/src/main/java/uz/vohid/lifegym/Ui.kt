@@ -157,16 +157,20 @@ fun BigButton(text: String, color: Color = Ink, content: Color = OnInk, onClick:
 ) { Text(text, color = content, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
 
 @Composable
-fun Segmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit) =
+fun Segmented(items: List<String>, selected: Int, dot: Int = -1, done: Set<Int> = emptySet(), onSelect: (Int) -> Unit) =
     Row(Modifier.fillMaxWidth().clip(CircleShape).background(Sep).padding(3.dp)) {
         items.forEachIndexed { i, name ->
+            val state = listOfNotNull("bugun".takeIf { i == dot }, "bajarilgan".takeIf { i in done }).joinToString()
             Box(
-                Modifier.weight(1f).tap { onSelect(i) }.height(40.dp).clip(CircleShape)
+                Modifier.weight(1f).semantics { if (state.isNotEmpty()) stateDescription = state }
+                    .tap { onSelect(i) }.height(40.dp).clip(CircleShape)
                     .background(if (i == selected) Raised else Color.Transparent),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(name, color = if (i == selected) Ink else Muted, fontSize = 13.sp, maxLines = 1,
                     fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Normal)
+                if (i in done) Text("✓", Modifier.align(Alignment.BottomCenter), color = Ink, fontSize = 9.sp, lineHeight = 11.sp)
+                else if (i == dot) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(4.dp).clip(CircleShape).background(Ink))
             }
         }
     }

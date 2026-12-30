@@ -6,12 +6,10 @@ import android.graphics.Color.TRANSPARENT
 import android.os.Bundle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.animateContentSize
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -83,11 +81,12 @@ private fun App(store: Store) {
     // "" = tab ekrani, "settings", "plan", "body" yoki "workout"
     var screen by rememberSaveable { mutableStateOf("") }
     var day by rememberSaveable { mutableIntStateOf(-1) }
+    var dayDate by rememberSaveable { mutableStateOf("") }
     var exercise by rememberSaveable { mutableStateOf("") }
     BackHandler(screen != "") { screen = if (screen == "plan") "settings" else "" }
 
     val holder = rememberSaveableStateHolder()
-    val selectedDay = if (day in store.data.plan.indices) day else todayIndex()
+    val selectedDay = if (dayDate == today() && day in store.data.plan.indices) day else todayIndex()
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp)) {
         AnimatedContent(
@@ -102,12 +101,17 @@ private fun App(store: Store) {
                     "plan" -> PlanScreen(store) { screen = "settings" }
                     "body" -> HistoryScreen(store) { screen = "" }
                     "workout" -> WorkoutScreen(store, selectedDay, exercise, { exercise = it }) { screen = "" }
-                    tabs[0] -> HomeScreen(store, selectedDay, { day = it }) {
+                    tabs[0] -> HomeScreen(store, selectedDay, { day = it; dayDate = today() }) {
                         exercise = it
                         screen = "workout"
                     }
                     tabs[1] -> CalendarScreen(store)
-                    tabs[2] -> ProgressScreen(store)
+                    tabs[2] -> ProgressScreen(store) {
+                        val first = store.data.plan[todayIndex()].exercises.firstOrNull()
+                        day = -1
+                        tab = 0
+                        if (first != null) { exercise = first; screen = "workout" }
+                    }
                     else -> ProfileScreen(store, { screen = "body" }) { screen = "settings" }
                 }
             }
@@ -118,7 +122,7 @@ private fun App(store: Store) {
 
 private val tabIcons = listOf(R.drawable.nav_home, R.drawable.nav_calendar, R.drawable.nav_progress, R.drawable.nav_body)
 
-/** Qora kapsulalar: chapda uch bo‘lim, o‘ngda Profil. Faqat tanlanganining nomi ko‘rinadi. */
+/** Qora kapsulalar: chapda uch bo‘lim, o‘ngda Profil. Ikonkalar joyi o‘zgarmaydi. */
 @Composable
 private fun NavBar(current: Int, onSelect: (Int) -> Unit) = Row(
     Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
@@ -136,17 +140,17 @@ private fun Capsule(items: IntRange, current: Int, onSelect: (Int) -> Unit) = Ro
     items.forEach { i ->
         val name = tabs[i]
         val active = i == current
-        Row(
-            Modifier.semantics { contentDescription = name; selected = active }
-                .tap { onSelect(i) }.height(52.dp).widthIn(min = 48.dp).clip(CircleShape)
-                .background(if (active) Color.White else Color.Transparent)
-                .animateContentSize(tween(220)).padding(horizontal = if (active) 14.dp else 0.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier.semantics(mergeDescendants = true) { selected = active }
+                .tap { onSelect(i) }.size(64.dp, 52.dp).clip(CircleShape)
+                .background(if (active) Color.White else Color.Transparent),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(painterResource(tabIcons[i]), contentDescription = null, tint = if (active) Night else Color(0xFFAEAEB2))
-            if (active) Text(name, Modifier.padding(start = 8.dp), color = Night, fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 1)
+            val color = if (active) Night else Color(0xFFAEAEB2)
+            Icon(painterResource(tabIcons[i]), contentDescription = null, tint = color)
+            Text(name, color = color, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
         }
     }
 }

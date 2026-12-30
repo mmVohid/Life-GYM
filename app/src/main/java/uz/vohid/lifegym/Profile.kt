@@ -130,7 +130,7 @@ private fun BodyCard(store: Store, levels: Map<Muscle, Int>, onLevels: () -> Uni
             contentAlignment = Alignment.Center,
         ) { Icon(painterResource(R.drawable.ic_ruler), contentDescription = null, tint = Ink) }
         Text(
-            "$weight  ·  $height",
+            if (latest(data.measures, Metric.VAZN) == null && data.height <= 0) "Vazn va bo‘yni kiriting ›" else "$weight  ·  $height",
             Modifier.align(Alignment.BottomCenter).tap(onMeasure).padding(12.dp), fontWeight = FontWeight.SemiBold,
         )
     }

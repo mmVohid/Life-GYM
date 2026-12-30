@@ -67,7 +67,7 @@ fun SettingsScreen(store: Store, onPlan: () -> Unit, onBack: () -> Unit) {
         Group {
             Line("Mashg‘ulot rejasi", "${data.plan.count { it.exercises.isNotEmpty() }} kun ›", onClick = onPlan)
             Divider()
-            StepperRow("Dam olish", "${data.restSeconds} s",
+            StepperRow("Setlar orasi", "${data.restSeconds} s",
                 { store.update { it.copy(restSeconds = (it.restSeconds - 15).coerceAtLeast(15)) } },
                 { store.update { it.copy(restSeconds = (it.restSeconds + 15).coerceAtMost(600)) } })
             Divider()

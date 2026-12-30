@@ -67,7 +67,7 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
 
     Screen(bottom = { if (next != null) BigButton(if (todaySets.isEmpty()) "Boshlash" else "Davom etish") { onExercise(next) } }) {
         Title("${weekdays[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${months[now.monthValue - 1].lowercase()}", plan.name)
-        Segmented(dayLabels, day, onDay)
+        Segmented(dayLabels, day, todayIndex(), week.map { LocalDate.parse(it.date).dayOfWeek.value - 1 }.toSet(), onDay)
         Group {
             if (plan.exercises.isEmpty()) Line("Dam olish kuni. Mashqni rejadan qo‘shsa bo‘ladi.")
             plan.exercises.forEachIndexed { i, name ->
@@ -162,7 +162,7 @@ fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String)
     Screen(bottom = {
         if (left > 0) {
             Group {
-                Line("Dam olish", "%02d:%02d".format(left / 60, left % 60), Ink)
+                Line("Setlar orasi", "%02d:%02d".format(left / 60, left % 60), Ink)
                 val part = (left.toFloat() / data.restSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
                 Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Sep)) {
                     Box(Modifier.fillMaxWidth(part).height(4.dp).background(Ink))
@@ -250,7 +250,8 @@ fun CalendarScreen(store: Store) {
             }
         }
         Group { Line("Shu oyda", "${trained.count { it.startsWith(monthText) }} mashg‘ulot") }
-        Caption(pretty(selected))
+        val weekday = LocalDate.parse(selected).dayOfWeek.value - 1
+        Caption("${pretty(selected)} · ${weekdays[weekday]}: ${store.data.plan[weekday].name}")
         val sets = store.data.sets.filter { it.date == selected }
         Group {
             if (sets.isEmpty()) Line("Bu kuni yozuv yo‘q")
@@ -272,7 +273,7 @@ private fun BigNumber(label: String, value: String, points: List<Double>) = Grou
 }
 
 @Composable
-fun ProgressScreen(store: Store) {
+fun ProgressScreen(store: Store, onStart: () -> Unit) {
     val sets = store.data.sets
     val names = sets.map { it.exercise }.distinct()
     var chosen by rememberSaveable { mutableStateOf("") }
@@ -284,6 +285,7 @@ fun ProgressScreen(store: Store) {
         Title("Natijalar", "Progress")
         if (name == null) {
             Group { Line("Hali yozuv yo‘q. Birinchi setni saqlang.") }
+            BigButton("Birinchi mashqni boshlash", onClick = onStart)
         } else {
             Group { Line(name, "O‘zgartirish ›") { menu = true } }
             Segmented(listOf("1 oy", "3 oy", "1 yil"), period) { period = it }
