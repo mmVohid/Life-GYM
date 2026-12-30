@@ -25,6 +25,12 @@ class PlanTest {
         assertEquals(data.todayPlan, data.saveForWeek(0, listOf("Press")).todayPlan)
     }
 
+    @Test fun dragReachesAnyRow() {
+        assertEquals(0, dragTarget(4, -244f, 61f, 5))
+        assertEquals(4, dragTarget(0, 900f, 61f, 5))
+        assertEquals(2, dragTarget(2, 20f, 61f, 5))
+    }
+
     @Test fun move() {
         assertEquals(listOf("b", "a", "c"), listOf("a", "b", "c").moved(1, 0))
         assertEquals(listOf("a", "b"), listOf("a", "b").moved(0, -1))

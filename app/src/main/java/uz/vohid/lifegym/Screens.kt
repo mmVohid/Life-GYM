@@ -50,6 +50,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.roundToInt
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -88,14 +91,6 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
     fun setDraft(x: List<String>) { draftText = x.joinToString("\n") }
     fun finish() { asking = false; draftText = null }
     var removingName by rememberSaveable(day) { mutableStateOf("") }
-    // Surish paytida eng so‘nggi ro‘yxat o‘qiladi.
-    fun moveBy(name: String, step: Int): Boolean {
-        val items = draftText?.split("\n")?.filter { it.isNotEmpty() } ?: return false
-        val from = items.indexOf(name)
-        if (from < 0 || from + step !in items.indices) return false
-        setDraft(items.moved(from, from + step))
-        return true
-    }
 
     BackHandler(draft != null) { finish() }
 
@@ -149,16 +144,12 @@ fun HomeScreen(store: Store, day: Int, onDay: (Int) -> Unit, onExercise: (String
             Group {
                 val shown = draft ?: list
                 if (shown.isEmpty()) Line(if (draft == null) "Dam olish kuni. Mashq qo‘shish uchun qalamni bosing." else "Hali mashq yo‘q")
-                shown.forEachIndexed { i, name ->
+                if (draft != null) {
+                    DragList(draft, onMove = { from, to -> setDraft(draft.moved(from, to)) }) { removingName = it }
+                } else shown.forEachIndexed { i, name ->
                     if (i > 0) Divider()
-                    if (draft == null) {
-                        val sets = todaySets.count { it.exercise == name }
-                        ExerciseRow(name, sets, lastBest(data.sets, name, date), name == next) { onExercise(name) }
-                    } else {
-                        key(name) {
-                            DragRow(name, onMove = { step -> moveBy(name, step) }) { removingName = name }
-                        }
-                    }
+                    val sets = todaySets.count { it.exercise == name }
+                    ExerciseRow(name, sets, lastBest(data.sets, name, date), name == next) { onExercise(name) }
                 }
             }
         }
@@ -254,49 +245,83 @@ private fun ExerciseRow(name: String, sets: Int, last: SetLog?, next: Boolean, o
     ) { if (done) Text("✓", color = Ink, fontSize = 13.sp) }
 }
 
-/** Tahrirlash qatori: dastakni ushlab suriladi, minus o‘chirishni so‘raydi. */
+/** Surilayotgan qator [offset] piksel siljiganda boradigan o‘rni. */
+fun dragTarget(from: Int, offset: Float, row: Float, count: Int): Int =
+    (from + (offset / row).roundToInt()).coerceIn(0, count - 1)
+
+/**
+ * Tahrirlash ro‘yxati: dastakni ushlab suriladi, minus o‘chirishni so‘raydi.
+ * Surish paytida tartib o‘zgarmaydi (aks holda barmoq ostidagi qator qayta yaratiladi):
+ * qatorlar faqat ko‘rinishda siljiydi, yangi tartib qo‘yib yuborilganda saqlanadi.
+ */
 @Composable
-private fun DragRow(name: String, onMove: (Int) -> Boolean, onRemove: () -> Unit) {
+private fun DragList(items: List<String>, onMove: (Int, Int) -> Unit, onRemove: (String) -> Unit) {
+    var from by remember { mutableIntStateOf(-1) }
     var offset by remember { mutableFloatStateOf(0f) }
-    var dragging by remember { mutableStateOf(false) }
+    val row = with(LocalDensity.current) { 61.dp.toPx() }
+    val current by rememberUpdatedState(items)
     val move by rememberUpdatedState(onMove)
-    Row(
-        Modifier.fillMaxWidth().zIndex(if (dragging) 1f else 0f).graphicsLayer { translationY = offset }
-            .clip(RoundedCornerShape(14.dp)).background(if (dragging) Sep else Color.Transparent).height(60.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(44.dp)
-                .semantics {
-                    contentDescription = "$name: surish"
-                    customActions = listOf(
-                        CustomAccessibilityAction("Yuqoriga") { move(-1) },
-                        CustomAccessibilityAction("Pastga") { move(1) },
-                    )
+    val target = if (from < 0) -1 else dragTarget(from, offset, row, items.size)
+
+    Column {
+        items.forEachIndexed { i, name ->
+            key(name) {
+                val dragged = i == from
+                val gap = when {
+                    from < 0 || dragged -> 0f
+                    i in (from + 1)..target -> -row
+                    i in target until from -> row
+                    else -> 0f
                 }
-                .pointerInput(name) {
-                    fun stop() { offset = 0f; dragging = false }
-                    detectVerticalDragGestures(
-                        onDragStart = { dragging = true },
-                        onDragEnd = { stop() },
-                        onDragCancel = { stop() },
-                    ) { pointer, amount ->
-                        pointer.consume()
-                        offset += amount
-                        val row = 61.dp.toPx()
-                        if (offset > row / 2 && move(1)) offset -= row
-                        else if (offset < -row / 2 && move(-1)) offset += row
+                val smooth by animateFloatAsState(gap, tween(150), label = "gap")
+                val index by rememberUpdatedState(i)
+                Column(Modifier.zIndex(if (dragged) 1f else 0f)) {
+                    if (i > 0) Divider()
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .graphicsLayer { translationY = if (dragged) offset else if (from < 0) 0f else smooth }
+                            .clip(RoundedCornerShape(14.dp)).background(if (dragged) Sep else Color.Transparent).height(60.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(44.dp)
+                                .semantics {
+                                    contentDescription = "$name: surish"
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Yuqoriga") { move(index, index - 1); true },
+                                        CustomAccessibilityAction("Pastga") { move(index, index + 1); true },
+                                    )
+                                }
+                                .pointerInput(name) {
+                                    fun stop() { from = -1; offset = 0f }
+                                    detectVerticalDragGestures(
+                                        onDragStart = { offset = 0f; from = index },
+                                        onDragEnd = {
+                                            if (from >= 0) {
+                                                val to = dragTarget(from, offset, row, current.size)
+                                                if (to != from) move(from, to)
+                                            }
+                                            stop()
+                                        },
+                                        onDragCancel = { stop() },
+                                    ) { pointer, amount ->
+                                        pointer.consume()
+                                        offset = (offset + amount).coerceIn(-index * row, (current.lastIndex - index) * row)
+                                    }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(painterResource(R.drawable.ic_drag), contentDescription = null, tint = Muted) }
+                        Text(name, Modifier.weight(1f).padding(horizontal = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Box(
+                            Modifier.semantics { contentDescription = "$name: o‘chirish" }.tap { onRemove(name) }.size(44.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(Modifier.size(24.dp).clip(CircleShape).background(Red), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(12.dp, 2.dp).background(if (darkTheme) Color.Black else Color.White))
+                            }
+                        }
                     }
-                },
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.ic_drag), contentDescription = null, tint = Muted) }
-        Text(name, Modifier.weight(1f).padding(horizontal = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Box(
-            Modifier.semantics { contentDescription = "$name: o‘chirish" }.tap(onRemove).size(44.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.size(24.dp).clip(CircleShape).background(Red), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(12.dp, 2.dp).background(if (darkTheme) Color.Black else Color.White))
+                }
             }
         }
     }
