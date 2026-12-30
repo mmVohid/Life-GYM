@@ -36,8 +36,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -226,35 +230,65 @@ private fun Choice(title: String, note: String, color: Color, content: Color, on
     Text(note, color = content.copy(alpha = .65f), fontSize = 12.sp)
 }
 
-/** Karta ichidagi bitta qator: −, qiymat (yozsa ham bo‘ladi), +. */
+/** Raqam: barmoq bilan yuqoriga/pastga suriladi yoki bosib yoziladi. Tepa va pastda qo‘shni qiymatlar. */
 @Composable
-private fun Stepper(label: String, value: String, minus: () -> Unit, plus: () -> Unit, onType: (String) -> Unit, decimal: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Wheel(
+    label: String, value: String, step: Double, min: Double, decimal: Boolean, modifier: Modifier,
+    onChange: (String) -> Unit,
+) {
+    val current by rememberUpdatedState(value)
+    val change by rememberUpdatedState(onChange)
+    val focus = LocalFocusManager.current
+    fun shifted(from: String, n: Int) = num(((from.toNumber() ?: 0.0) + n * step).coerceAtLeast(min))
+    Column(
+        modifier
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("$label: oshirish") { change(shifted(current, 1)); true },
+                    CustomAccessibilityAction("$label: kamaytirish") { change(shifted(current, -1)); true },
+                )
+            }
+            .pointerInput(Unit) {
+                var moved = 0f
+                var latest = ""
+                detectVerticalDragGestures(
+                    onDragStart = { moved = 0f; latest = current; focus.clearFocus() },
+                ) { pointer, amount ->
+                    pointer.consume()
+                    moved -= amount
+                    val notches = (moved / 20.dp.toPx()).toInt()
+                    if (notches != 0) {
+                        moved -= notches * 20.dp.toPx()
+                        latest = shifted(latest, notches)
+                        change(latest)
+                    }
+                }
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         @Composable
-        fun round(sign: String, what: String, onClick: () -> Unit) = Box(
-            Modifier.semantics { contentDescription = "$label: $what" }.tap(onClick)
-                .size(56.dp).clip(CircleShape).background(Bg),
-            contentAlignment = Alignment.Center,
-        ) { Text(sign, fontSize = 26.sp) }
-        round("−", "kamaytirish", minus)
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicTextField(
-                value, onType, Modifier.fillMaxWidth(),
-                textStyle = LocalTextStyle.current.copy(fontSize = 44.sp, fontWeight = FontWeight.ExtraLight,
-                    letterSpacing = (-1).sp, textAlign = TextAlign.Center),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-                cursorBrush = SolidColor(Ink),
-            )
-            Text(label, color = Muted, fontSize = 13.sp)
+        fun neighbor(n: Int) {
+            val text = shifted(value, n)
+            Box(
+                Modifier.fillMaxWidth().height(36.dp).tap { focus.clearFocus(); onChange(text) },
+                contentAlignment = Alignment.Center,
+            ) { if (text != value) Text(text, color = Muted.copy(alpha = .5f), fontSize = 17.sp) }
         }
-        round("+", "oshirish", plus)
+        neighbor(1)
+        BasicTextField(
+            value, { onChange(it.take(if (decimal) 6 else 3)) }, Modifier.fillMaxWidth(),
+            textStyle = LocalTextStyle.current.copy(fontSize = 36.sp, textAlign = TextAlign.Center),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            cursorBrush = SolidColor(Ink),
+        )
+        neighbor(-1)
+        Text(label, color = Muted, fontSize = 12.sp)
     }
 }
 
 fun String.toNumber() = replace(',', '.').toDoubleOrNull()
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String) -> Unit, onDone: () -> Unit) {
     val data = store.data
@@ -303,57 +337,65 @@ fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String)
 
     val position = list.indexOf(exercise)
     Screen(bottom = {
-        if (left > 0) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                TextLink("Setlar orasi %d:%02d · O‘tkazish".format(left / 60, left % 60), Ink) { restEnd = 0; left = 0 }
-            }
+        Row(Modifier.fillMaxWidth().padding(bottom = 40.dp)) {
+            Wheel("kg", weight, 2.5, 0.0, true, Modifier.weight(1f)) { weight = it }
+            Wheel("marta", reps, 1.0, 1.0, false, Modifier.weight(1f)) { reps = it }
         }
-        Group {
-            Stepper("kg", weight,
-                { weight = num(((weight.toNumber() ?: 0.0) - 2.5).coerceAtLeast(0.0)) },
-                { weight = num((weight.toNumber() ?: 0.0) + 2.5) },
-                { weight = it.take(6) }, true)
-            Divider()
-            Stepper("takror", reps,
-                { reps = ((reps.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString() },
-                { reps = ((reps.toIntOrNull() ?: 0) + 1).toString() },
-                { reps = it.take(3) }, false)
-        }
-        BigButton("${todayMine.size + 1}-setni saqlash") {
-            val w = weight.toNumber()
-            val r = reps.toIntOrNull()
-            if (w == null || w < 0 || r == null || r <= 0) {
-                Toast.makeText(context, "Vazn va takrorni to‘g‘ri kiriting", Toast.LENGTH_SHORT).show()
-            } else {
-                store.update { it.copy(sets = it.sets + SetLog(today(), exercise, w, r)) }
-                restEnd = SystemClock.elapsedRealtime() + data.restSeconds * 1000L
+        // Dam paytida tugma taymerga aylanadi; bosilsa o‘tkazib yuboradi.
+        val resting = left > 0
+        Box(
+            Modifier.fillMaxWidth().tap {
+                val w = weight.toNumber()
+                val r = reps.toIntOrNull()
+                if (resting) {
+                    restEnd = 0
+                    left = 0
+                } else if (w == null || w < 0 || r == null || r <= 0) {
+                    Toast.makeText(context, "Vazn va necha marta ekanini to‘g‘ri kiriting", Toast.LENGTH_SHORT).show()
+                } else {
+                    store.update { it.copy(sets = it.sets + SetLog(today(), exercise, w, r)) }
+                    restEnd = SystemClock.elapsedRealtime() + data.restSeconds * 1000L
+                }
+            }.height(52.dp).clip(CircleShape).background(Ink),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (resting) {
+                val part = (1f - left.toFloat() / data.restSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
+                Box(Modifier.align(Alignment.CenterStart).fillMaxWidth(part).fillMaxHeight().background(OnInk.copy(alpha = .22f)))
             }
+            Text(
+                if (resting) "%d:%02d · o‘tkazish".format(left / 60, left % 60) else "${todayMine.size + 1}-setni saqlash",
+                color = OnInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            )
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (position >= 0 && position < list.lastIndex) {
-                TextLink("Keyingi mashq: ${list[position + 1]} ›") { onExercise(list[position + 1]) }
-            } else TextLink("Tugatish", onClick = onDone)
+                TextLink("Keyingi mashq: ${list[position + 1]} ›", size = 13) { onExercise(list[position + 1]) }
+            } else TextLink("Tugatish", size = 13, onClick = onDone)
         }
     }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextLink("‹ Orqaga") { onDone() }
-            if (position >= 0) Text("${position + 1} / ${list.size}", color = Muted, fontSize = 15.sp)
+            TextLink("‹ Orqaga", size = 13) { onDone() }
+            if (position >= 0) Text("${position + 1} / ${list.size}", color = Muted, fontSize = 13.sp)
         }
         Column {
-            Text(exercise, fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp, letterSpacing = (-1).sp)
+            Text(exercise, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            val count = if (todayMine.isEmpty()) "Birinchi set" else "${todayMine.size} set qilindi"
             Text(
-                previous?.let { "Oxirgi: ${num(it.weight)} kg × ${it.reps}" } ?: "Hali yozilmagan",
-                color = Muted, fontSize = 15.sp,
+                count + (previous?.let { " · Oxirgi: ${num(it.weight)} kg × ${it.reps}" } ?: ""),
+                color = Muted, fontSize = 13.sp,
             )
         }
-        if (todayMine.isEmpty()) Text("Bugun hali set yo‘q", color = Muted, fontSize = 13.sp)
-        else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (todayMine.isNotEmpty()) Group {
             todayMine.forEachIndexed { i, set ->
-                Box(
-                    Modifier.tap { removing = set }.heightIn(min = 44.dp).clip(CircleShape).background(Surface)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text("${i + 1} · ${num(set.weight)} × ${set.reps} ✓", fontSize = 14.sp) }
+                if (i > 0) Divider()
+                Row(
+                    Modifier.fillMaxWidth().tap { removing = set }.heightIn(min = 44.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${i + 1}-set", Modifier.weight(1f), color = Muted, fontSize = 13.sp)
+                    Text("${num(set.weight)} kg × ${set.reps} marta ✓", fontSize = 14.sp)
+                }
             }
         }
     }
