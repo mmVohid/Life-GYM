@@ -36,6 +36,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -224,21 +226,22 @@ private fun Choice(title: String, note: String, color: Color, content: Color, on
     Text(note, color = content.copy(alpha = .65f), fontSize = 12.sp)
 }
 
+/** Karta ichidagi bitta qator: −, qiymat (yozsa ham bo‘ladi), +. */
 @Composable
 private fun Stepper(label: String, value: String, minus: () -> Unit, plus: () -> Unit, onType: (String) -> Unit, decimal: Boolean) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         @Composable
         fun round(sign: String, what: String, onClick: () -> Unit) = Box(
             Modifier.semantics { contentDescription = "$label: $what" }.tap(onClick)
-                .size(56.dp).clip(CircleShape).background(Surface),
+                .size(56.dp).clip(CircleShape).background(Bg),
             contentAlignment = Alignment.Center,
         ) { Text(sign, fontSize = 26.sp) }
         round("−", "kamaytirish", minus)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             BasicTextField(
                 value, onType, Modifier.fillMaxWidth(),
-                textStyle = LocalTextStyle.current.copy(fontSize = 80.sp, fontWeight = FontWeight.ExtraLight,
-                    letterSpacing = (-3).sp, textAlign = TextAlign.Center),
+                textStyle = LocalTextStyle.current.copy(fontSize = 44.sp, fontWeight = FontWeight.ExtraLight,
+                    letterSpacing = (-1).sp, textAlign = TextAlign.Center),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
                 cursorBrush = SolidColor(Ink),
@@ -251,16 +254,17 @@ private fun Stepper(label: String, value: String, minus: () -> Unit, plus: () ->
 
 fun String.toNumber() = replace(',', '.').toDoubleOrNull()
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String) -> Unit, onDone: () -> Unit) {
     val data = store.data
     val list = data.exercisesFor(day, today())
-    val mine = data.sets.filter { it.exercise == exercise }
-    val todayMine = mine.filter { it.date == today() }
-    val previous = mine.filter { it.date < today() }.maxByOrNull { it.date }
+    val todayMine = data.sets.filter { it.exercise == exercise && it.date == today() }
+    val previous = lastBest(data.sets, exercise, today())
     val last = todayMine.lastOrNull() ?: previous
     var weight by rememberSaveable(exercise) { mutableStateOf(num(last?.weight ?: 20.0)) }
     var reps by rememberSaveable(exercise) { mutableStateOf((last?.reps ?: 10).toString()) }
+    var removing by remember(exercise) { mutableStateOf<SetLog?>(null) }
     var restEnd by rememberSaveable { mutableLongStateOf(0L) }
     var left by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -300,18 +304,22 @@ fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String)
     val position = list.indexOf(exercise)
     Screen(bottom = {
         if (left > 0) {
-            Group {
-                Line("Setlar orasi", "%02d:%02d".format(left / 60, left % 60), Ink)
-                val part = (left.toFloat() / data.restSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Sep)) {
-                    Box(Modifier.fillMaxWidth(part).height(4.dp).background(Ink))
-                }
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TextLink("O‘tkazib yuborish") { restEnd = 0; left = 0 }
-                }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextLink("Setlar orasi %d:%02d · O‘tkazish".format(left / 60, left % 60), Ink) { restEnd = 0; left = 0 }
             }
         }
-        BigButton("Saqlash") {
+        Group {
+            Stepper("kg", weight,
+                { weight = num(((weight.toNumber() ?: 0.0) - 2.5).coerceAtLeast(0.0)) },
+                { weight = num((weight.toNumber() ?: 0.0) + 2.5) },
+                { weight = it.take(6) }, true)
+            Divider()
+            Stepper("takror", reps,
+                { reps = ((reps.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString() },
+                { reps = ((reps.toIntOrNull() ?: 0) + 1).toString() },
+                { reps = it.take(3) }, false)
+        }
+        BigButton("${todayMine.size + 1}-setni saqlash") {
             val w = weight.toNumber()
             val r = reps.toIntOrNull()
             if (w == null || w < 0 || r == null || r <= 0) {
@@ -321,32 +329,43 @@ fun WorkoutScreen(store: Store, day: Int, exercise: String, onExercise: (String)
                 restEnd = SystemClock.elapsedRealtime() + data.restSeconds * 1000L
             }
         }
-        if (position >= 0 && position < list.lastIndex) BigButton("Keyingi mashq", Surface, Ink) { onExercise(list[position + 1]) }
-        else BigButton("Tugatish", Surface, Ink, onDone)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (position >= 0 && position < list.lastIndex) {
+                TextLink("Keyingi mashq: ${list[position + 1]} ›") { onExercise(list[position + 1]) }
+            } else TextLink("Tugatish", onClick = onDone)
+        }
     }) {
-        TextLink("‹ Orqaga") { onDone() }
-        Title(
-            "${todayMine.size + 1}-set" + (previous?.let { " · O‘tgan safar ${num(it.weight)} kg × ${it.reps}" } ?: ""),
-            exercise,
-        )
-        Stepper("kg", weight,
-            { weight = num(((weight.toNumber() ?: 0.0) - 2.5).coerceAtLeast(0.0)) },
-            { weight = num((weight.toNumber() ?: 0.0) + 2.5) },
-            { weight = it.take(6) }, true)
-        Stepper("takror", reps,
-            { reps = ((reps.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString() },
-            { reps = ((reps.toIntOrNull() ?: 0) + 1).toString() },
-            { reps = it.take(3) }, false)
-        if (todayMine.isNotEmpty()) {
-            Group {
-                todayMine.forEachIndexed { i, s ->
-                    if (i > 0) Divider()
-                    Line("${i + 1}-set", "${num(s.weight)} × ${s.reps}")
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TextLink("‹ Orqaga") { onDone() }
+            if (position >= 0) Text("${position + 1} / ${list.size}", color = Muted, fontSize = 15.sp)
+        }
+        Column {
+            Text(exercise, fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp, letterSpacing = (-1).sp)
+            Text(
+                previous?.let { "Oxirgi: ${num(it.weight)} kg × ${it.reps}" } ?: "Hali yozilmagan",
+                color = Muted, fontSize = 15.sp,
+            )
+        }
+        if (todayMine.isEmpty()) Text("Bugun hali set yo‘q", color = Muted, fontSize = 13.sp)
+        else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            todayMine.forEachIndexed { i, set ->
+                Box(
+                    Modifier.tap { removing = set }.heightIn(min = 44.dp).clip(CircleShape).background(Surface)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("${i + 1} · ${num(set.weight)} × ${set.reps} ✓", fontSize = 14.sp) }
             }
-            TextLink("Oxirgi setni o‘chirish", Red) {
-                store.update { d -> d.copy(sets = d.sets.toMutableList().apply { removeAt(lastIndexOf(todayMine.last())) }) }
+        }
+    }
+
+    removing?.let { set ->
+        Sheet({ removing = null }) {
+            Text("${num(set.weight)} kg × ${set.reps}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            BigButton("Setni o‘chirish", Surface, Red) {
+                store.update { it.copy(sets = it.sets - set) }
+                removing = null
             }
+            BigButton("Bekor qilish", Sep, Ink) { removing = null }
         }
     }
 }
